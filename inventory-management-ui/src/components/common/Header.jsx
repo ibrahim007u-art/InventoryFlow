@@ -1,7 +1,7 @@
 import { useLocation, useNavigate } from "react-router-dom";
 import { getUser, removeAuthData } from "../../utils/authUtil";
 
-function Header() {
+function Header({ onMenuClick }) {
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -61,7 +61,16 @@ function Header() {
 
   return (
     <header className="app-header">
-      <div>
+      <button
+        type="button"
+        className="mobile-menu-button"
+        onClick={onMenuClick}
+        aria-label="Open menu"
+      >
+        <i className="bi bi-list"></i>
+      </button>
+
+      <div className="header-page-info">
         <h5 className="mb-0">{currentPage.title}</h5>
         <small className="text-muted">{currentPage.subtitle}</small>
       </div>
@@ -78,7 +87,7 @@ function Header() {
 
         <button className="btn btn-outline-danger btn-sm" onClick={handleLogout}>
           <i className="bi bi-box-arrow-right me-1"></i>
-          Logout
+          <span className="logout-text">Logout</span>
         </button>
       </div>
     </header>

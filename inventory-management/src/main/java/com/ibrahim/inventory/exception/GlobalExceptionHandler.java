@@ -13,10 +13,33 @@ import java.util.Map;
 
 import org.springframework.dao.DataIntegrityViolationException;
 
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.validation.FieldError;
+import java.time.LocalDateTime;
+import com.ibrahim.inventory.exception.PasswordChangeException;
+
+
+
 
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    private ApiErrorResponse buildErrorResponse(
+            HttpStatus status,
+            String error,
+            String message,
+            HttpServletRequest request
+    ) {
+        return new ApiErrorResponse(
+                LocalDateTime.now(),
+                status.value(),
+                error,
+                message,
+                request.getRequestURI(),
+                new HashMap<>()
+        );
+    }
 
     @ExceptionHandler(
             ResourceNotFoundException.class)
@@ -52,55 +75,72 @@ public class GlobalExceptionHandler {
                 .body(error);
     }
 
-    @ExceptionHandler(
-            MethodArgumentNotValidException.class)
-    public ResponseEntity<Map<String,String>>
-    handleValidationException(
-            MethodArgumentNotValidException ex){
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ApiErrorResponse> handleValidationException(
+            MethodArgumentNotValidException ex,
+            HttpServletRequest request
+    ) {
+        Map<String, String> fieldErrors = new HashMap<>();
 
-        Map<String,String> errors =
-                new HashMap<>();
+        for (FieldError fieldError : ex.getBindingResult().getFieldErrors()) {
+            fieldErrors.put(fieldError.getField(), fieldError.getDefaultMessage());
+        }
 
-        ex.getBindingResult()
-                .getFieldErrors()
-                .forEach(error ->
-                        errors.put(
-                                error.getField(),
-                                error.getDefaultMessage()));
+        ApiErrorResponse response = new ApiErrorResponse(
+                LocalDateTime.now(),
+                HttpStatus.BAD_REQUEST.value(),
+                "Validation Failed",
+                "Invalid request data",
+                request.getRequestURI(),
+                fieldErrors
+        );
 
-        return ResponseEntity
-                .badRequest()
-                .body(errors);
+        return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
     }
 
     @ExceptionHandler(EmailAlreadyExistsException.class)
-    public ResponseEntity<Map<String, String>> handleEmailAlreadyExistsException(
-            EmailAlreadyExistsException ex
+    public ResponseEntity<ApiErrorResponse> handleEmailAlreadyExistsException(
+            EmailAlreadyExistsException ex,
+            HttpServletRequest request
     ) {
-        Map<String, String> error = new HashMap<>();
-        error.put("message", ex.getMessage());
+        ApiErrorResponse response = buildErrorResponse(
+                HttpStatus.BAD_REQUEST,
+                "Bad Request",
+                ex.getMessage(),
+                request
+        );
 
-        return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
+        return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
     }
 
     @ExceptionHandler(InvalidCredentialsException.class)
-    public ResponseEntity<Map<String, String>> handleInvalidCredentialsException(
-            InvalidCredentialsException ex
+    public ResponseEntity<ApiErrorResponse> handleInvalidCredentialsException(
+            InvalidCredentialsException ex,
+            HttpServletRequest request
     ) {
-        Map<String, String> error = new HashMap<>();
-        error.put("message", ex.getMessage());
+        ApiErrorResponse response = buildErrorResponse(
+                HttpStatus.UNAUTHORIZED,
+                "Unauthorized",
+                ex.getMessage(),
+                request
+        );
 
-        return new ResponseEntity<>(error, HttpStatus.UNAUTHORIZED);
+        return new ResponseEntity<>(response, HttpStatus.UNAUTHORIZED);
     }
 
     @ExceptionHandler(InvalidRoleException.class)
-    public ResponseEntity<Map<String, String>> handleInvalidRoleException(
-            InvalidRoleException ex
+    public ResponseEntity<ApiErrorResponse> handleInvalidRoleException(
+            InvalidRoleException ex,
+            HttpServletRequest request
     ) {
-        Map<String, String> error = new HashMap<>();
-        error.put("message", ex.getMessage());
+        ApiErrorResponse response = buildErrorResponse(
+                HttpStatus.BAD_REQUEST,
+                "Bad Request",
+                ex.getMessage(),
+                request
+        );
 
-        return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
+        return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
@@ -114,6 +154,51 @@ public class GlobalExceptionHandler {
                         "Cannot delete this record because it is used by related data."
                 ));
     }
+
+    @ExceptionHandler(PasswordChangeException.class)
+    public ResponseEntity<ApiErrorResponse> handlePasswordChangeException(
+            PasswordChangeException ex,
+            HttpServletRequest request
+    ) {
+        ApiErrorResponse response = buildErrorResponse(
+                HttpStatus.BAD_REQUEST,
+                "Bad Request",
+                ex.getMessage(),
+                request
+        );
+
+        return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
+    }
+
+    @ExceptionHandler(PasswordResetException.class)
+    public ResponseEntity<ApiErrorResponse> handlePasswordResetException(
+            PasswordResetException ex,
+            HttpServletRequest request
+    ) {
+        ApiErrorResponse response = buildErrorResponse(
+                HttpStatus.BAD_REQUEST,
+                "Bad Request",
+                ex.getMessage(),
+                request
+        );
+
+        return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
+    }
+    @ExceptionHandler(EmailSendException.class)
+    public ResponseEntity<ApiErrorResponse> handleEmailSendException(
+            EmailSendException ex,
+            HttpServletRequest request
+    ) {
+        ApiErrorResponse response = buildErrorResponse(
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                "Internal Server Error",
+                ex.getMessage(),
+                request
+        );
+
+        return new ResponseEntity<>(response, HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+
 
 
 }

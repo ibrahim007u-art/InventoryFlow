@@ -65,6 +65,20 @@ function InvoicePage() {
     });
   };
 
+  const formatShortDate = (dateValue) => {
+    const date = new Date(dateValue);
+
+    if (Number.isNaN(date.getTime())) {
+      return "-";
+    }
+
+    return date.toLocaleDateString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
+  };
+
   const getInvoiceId = (invoice) => {
     return invoice?.invoiceId ?? invoice?.id ?? invoice?.saleId;
   };
@@ -102,32 +116,32 @@ function InvoicePage() {
     return item?.productName || item?.name || item?.product?.name || "-";
   };
 
+  const getItemQuantity = (item) => {
+    return Number(item?.quantity ?? item?.qty ?? 0);
+  };
+
   const getItemUnitPrice = (item) => {
     return Number(item?.unitPrice ?? item?.price ?? item?.sellingPrice ?? 0);
   };
 
   const getItemLineTotal = (item) => {
-    const fallbackTotal = getItemUnitPrice(item) * Number(item?.quantity ?? 0);
+    const fallbackTotal = getItemUnitPrice(item) * getItemQuantity(item);
 
     return Number(item?.lineTotal ?? item?.total ?? fallbackTotal);
   };
 
+  const getTotalQuantity = (invoice) => {
+    return getInvoiceItems(invoice).reduce(
+      (total, item) => total + getItemQuantity(item),
+      0
+    );
+  };
+
   const normalizeInvoiceList = (data) => {
-    if (Array.isArray(data)) {
-      return data;
-    }
-
-    if (Array.isArray(data?.content)) {
-      return data.content;
-    }
-
-    if (Array.isArray(data?.data)) {
-      return data.data;
-    }
-
-    if (Array.isArray(data?.items)) {
-      return data.items;
-    }
+    if (Array.isArray(data)) return data;
+    if (Array.isArray(data?.content)) return data.content;
+    if (Array.isArray(data?.data)) return data.data;
+    if (Array.isArray(data?.items)) return data.items;
 
     return [];
   };
@@ -278,9 +292,15 @@ function InvoicePage() {
       0
     );
 
+    const totalItems = filteredInvoices.reduce(
+      (total, invoice) => total + getTotalQuantity(invoice),
+      0
+    );
+
     return {
       totalInvoices,
       totalSales,
+      totalItems,
       averageInvoice: totalInvoices === 0 ? 0 : totalSales / totalInvoices,
     };
   }, [filteredInvoices]);
@@ -317,6 +337,237 @@ function InvoicePage() {
     setSelectedInvoice(invoices[0] || null);
   };
 
+  const summaryCards = [
+    {
+      label: "Invoices",
+      value: summary.totalInvoices,
+      icon: "bi-receipt",
+      className: "text-primary",
+    },
+    {
+      label: "Sales",
+      value: formatPrice(summary.totalSales),
+      icon: "bi-cash-stack",
+      className: "text-success",
+    },
+    {
+      label: "Items",
+      value: summary.totalItems,
+      icon: "bi-box-seam",
+      className: "text-info",
+    },
+    {
+      label: "Avg Bill",
+      value: formatPrice(summary.averageInvoice),
+      icon: "bi-graph-up",
+      className: "text-dark",
+    },
+  ];
+
+  const renderFilterControls = () => {
+    return (
+      <div className="invoice-pro-filter-grid">
+        {(filterType === "YEAR" ||
+          filterType === "MONTH" ||
+          filterType === "WEEK") && (
+          <div>
+            <label className="form-label">Year</label>
+            <select
+              className="form-select"
+              value={selectedYear}
+              onChange={(event) => setSelectedYear(event.target.value)}
+            >
+              {availableYears.map((year) => (
+                <option key={year} value={year}>
+                  {year}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        {(filterType === "MONTH" || filterType === "WEEK") && (
+          <div>
+            <label className="form-label">Month</label>
+            <select
+              className="form-select"
+              value={selectedMonth}
+              onChange={(event) => setSelectedMonth(event.target.value)}
+            >
+              {monthNames.map((month) => (
+                <option key={month.value} value={month.value}>
+                  {month.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        {filterType === "WEEK" && (
+          <div>
+            <label className="form-label">Week</label>
+            <select
+              className="form-select"
+              value={selectedWeek}
+              onChange={(event) => setSelectedWeek(event.target.value)}
+            >
+              <option value="1">Week 1: 1 - 7</option>
+              <option value="2">Week 2: 8 - 14</option>
+              <option value="3">Week 3: 15 - 21</option>
+              <option value="4">Week 4: 22 - 28</option>
+              <option value="5">Week 5: 29 - End</option>
+            </select>
+          </div>
+        )}
+
+        {filterType === "DAY" && (
+          <div>
+            <label className="form-label">Date</label>
+            <input
+              type="date"
+              className="form-control"
+              value={selectedDate}
+              onChange={(event) => setSelectedDate(event.target.value)}
+            />
+          </div>
+        )}
+
+        <div className="invoice-search-field">
+          <label className="form-label">Search Invoice</label>
+          <input
+            type="text"
+            className="form-control"
+            placeholder="Invoice, customer, product, or amount"
+            value={searchKeyword}
+            onChange={(event) => setSearchKeyword(event.target.value)}
+          />
+        </div>
+      </div>
+    );
+  };
+
+  const renderInvoiceList = () => {
+    if (filteredInvoices.length === 0) {
+      return (
+        <div className="invoice-pro-empty-state">
+          <i className="bi bi-receipt"></i>
+          <p className="mb-0">No invoices found for this filter.</p>
+        </div>
+      );
+    }
+
+    return (
+      <div className="invoice-pro-list">
+        {filteredInvoices.map((invoice) => {
+          const invoiceId = getInvoiceId(invoice);
+          const isActive = getInvoiceId(invoiceToShow) === invoiceId;
+
+          return (
+            <button
+              type="button"
+              key={invoiceId}
+              className={
+                isActive
+                  ? "invoice-pro-list-item invoice-pro-list-item-active"
+                  : "invoice-pro-list-item"
+              }
+              onClick={() => setSelectedInvoice(invoice)}
+            >
+              <div className="invoice-pro-list-main">
+                <div>
+                  <strong>{getInvoiceNumber(invoice)}</strong>
+                  <span>{getCustomerName(invoice)}</span>
+                </div>
+
+                <strong>{formatPrice(getInvoiceTotal(invoice))}</strong>
+              </div>
+
+              <div className="invoice-pro-list-meta">
+                <span>
+                  <i className="bi bi-calendar3 me-1"></i>
+                  {formatShortDate(getCreatedAt(invoice))}
+                </span>
+
+                <span>
+                  <i className="bi bi-box-seam me-1"></i>
+                  {getInvoiceItems(invoice).length} items
+                </span>
+
+                <span>
+                  <i className="bi bi-layers me-1"></i>
+                  Qty {getTotalQuantity(invoice)}
+                </span>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    );
+  };
+
+  const renderInvoiceDetails = () => {
+    if (!invoiceToShow) {
+      return (
+        <div className="invoice-pro-empty-state">
+          <i className="bi bi-file-earmark-text"></i>
+          <p className="mb-0">Select an invoice to view details.</p>
+        </div>
+      );
+    }
+
+    return (
+      <div className="invoice-pro-detail">
+        <div className="invoice-pro-detail-header">
+          <div>
+            <h5 className="mb-1">{getInvoiceNumber(invoiceToShow)}</h5>
+            <p className="text-muted mb-0">
+              {formatDateTime(getCreatedAt(invoiceToShow))}
+            </p>
+          </div>
+
+          <span className="badge text-bg-success">Completed</span>
+        </div>
+
+        <div className="invoice-pro-detail-meta">
+          <div>
+            <span>Customer</span>
+            <strong>{getCustomerName(invoiceToShow)}</strong>
+          </div>
+
+          <div>
+            <span>Invoice ID</span>
+            <strong>{getInvoiceId(invoiceToShow) || "-"}</strong>
+          </div>
+
+          <div>
+            <span>Total Qty</span>
+            <strong>{getTotalQuantity(invoiceToShow)}</strong>
+          </div>
+        </div>
+
+        <div className="invoice-pro-items">
+          {getInvoiceItems(invoiceToShow).map((item, index) => (
+            <div className="invoice-pro-item-row" key={index}>
+              <div>
+                <strong>{getItemProductName(item)}</strong>
+                <span>
+                  Qty {getItemQuantity(item)} × {formatPrice(getItemUnitPrice(item))}
+                </span>
+              </div>
+
+              <strong>{formatPrice(getItemLineTotal(item))}</strong>
+            </div>
+          ))}
+        </div>
+
+        <div className="invoice-pro-total-box">
+          <span>Grand Total</span>
+          <strong>{formatPrice(getInvoiceTotal(invoiceToShow))}</strong>
+        </div>
+      </div>
+    );
+  };
+
   if (loading) {
     return (
       <div className="card border-0 shadow-sm">
@@ -330,10 +581,14 @@ function InvoicePage() {
   if (error) {
     return (
       <div className="alert alert-danger" role="alert">
-        <div className="d-flex justify-content-between align-items-center">
+        <div className="d-flex justify-content-between align-items-center gap-3">
           <span>{error}</span>
 
-          <button className="btn btn-sm btn-outline-danger" onClick={loadInvoices}>
+          <button
+            type="button"
+            className="btn btn-sm btn-outline-danger"
+            onClick={loadInvoices}
+          >
             Retry
           </button>
         </div>
@@ -342,45 +597,45 @@ function InvoicePage() {
   }
 
   return (
-    <div>
-      {/* Stage 4: Invoice summary cards */}
-      <div className="invoice-summary-grid mb-3">
-        <div className="card border-0 shadow-sm">
-          <div className="card-body">
-            <div className="text-muted small">Total Invoices</div>
-            <h4 className="mb-0">{summary.totalInvoices}</h4>
-          </div>
-        </div>
+    <div className="invoice-pro-page">
+      {/* Stage 4: Compact invoice summary */}
+      <div className="invoice-pro-summary-grid mb-3">
+        {summaryCards.map((card) => (
+          <div className="invoice-pro-summary-card" key={card.label}>
+            <div>
+              <span>{card.label}</span>
+              <strong>{card.value}</strong>
+            </div>
 
-        <div className="card border-0 shadow-sm">
-          <div className="card-body">
-            <div className="text-muted small">Total Sales</div>
-            <h4 className="mb-0">{formatPrice(summary.totalSales)}</h4>
+            <i className={`bi ${card.icon} ${card.className}`}></i>
           </div>
-        </div>
-
-        <div className="card border-0 shadow-sm">
-          <div className="card-body">
-            <div className="text-muted small">Average Invoice</div>
-            <h4 className="mb-0">{formatPrice(summary.averageInvoice)}</h4>
-          </div>
-        </div>
-
-        <div className="card border-0 shadow-sm">
-          <div className="card-body">
-            <div className="text-muted small">Selected Period</div>
-            <h6 className="mb-0">{getSelectedPeriodLabel()}</h6>
-          </div>
-        </div>
+        ))}
       </div>
 
-      {/* Stage 5: Report filters */}
-      <div className="card border-0 shadow-sm mb-3">
+      {/* Stage 5: Compact filters */}
+      <div className="card border-0 shadow-sm mb-3 invoice-pro-filter-card">
         <div className="card-body">
-          <div className="invoice-filter-actions mb-3">
+          <div className="invoice-pro-filter-header">
+            <div>
+              <h5 className="mb-1">Invoice Filters</h5>
+              <p className="text-muted mb-0">{getSelectedPeriodLabel()}</p>
+            </div>
+
+            <button
+              type="button"
+              className="btn btn-outline-dark btn-sm"
+              onClick={loadInvoices}
+            >
+              <i className="bi bi-arrow-clockwise me-1"></i>
+              Refresh
+            </button>
+          </div>
+
+          <div className="invoice-pro-filter-actions">
             {["ALL", "TODAY", "YEAR", "MONTH", "WEEK", "DAY"].map((type) => (
               <button
                 key={type}
+                type="button"
                 className={
                   filterType === type
                     ? "btn btn-primary btn-sm"
@@ -396,215 +651,38 @@ function InvoicePage() {
               </button>
             ))}
 
-            <button className="btn btn-outline-secondary btn-sm" onClick={clearFilters}>
+            <button
+              type="button"
+              className="btn btn-outline-secondary btn-sm"
+              onClick={clearFilters}
+            >
               Clear
             </button>
-
-            <button className="btn btn-outline-dark btn-sm" onClick={loadInvoices}>
-              Refresh
-            </button>
           </div>
 
-          <div className="row g-3 align-items-end">
-            {(filterType === "YEAR" ||
-              filterType === "MONTH" ||
-              filterType === "WEEK") && (
-              <div className="col-md-3">
-                <label className="form-label">Year</label>
-                <select
-                  className="form-select"
-                  value={selectedYear}
-                  onChange={(event) => setSelectedYear(event.target.value)}
-                >
-                  {availableYears.map((year) => (
-                    <option key={year} value={year}>
-                      {year}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            {(filterType === "MONTH" || filterType === "WEEK") && (
-              <div className="col-md-3">
-                <label className="form-label">Month</label>
-                <select
-                  className="form-select"
-                  value={selectedMonth}
-                  onChange={(event) => setSelectedMonth(event.target.value)}
-                >
-                  {monthNames.map((month) => (
-                    <option key={month.value} value={month.value}>
-                      {month.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            {filterType === "WEEK" && (
-              <div className="col-md-3">
-                <label className="form-label">Week</label>
-                <select
-                  className="form-select"
-                  value={selectedWeek}
-                  onChange={(event) => setSelectedWeek(event.target.value)}
-                >
-                  <option value="1">Week 1: 1 - 7</option>
-                  <option value="2">Week 2: 8 - 14</option>
-                  <option value="3">Week 3: 15 - 21</option>
-                  <option value="4">Week 4: 22 - 28</option>
-                  <option value="5">Week 5: 29 - End</option>
-                </select>
-              </div>
-            )}
-
-            {filterType === "DAY" && (
-              <div className="col-md-3">
-                <label className="form-label">Date</label>
-                <input
-                  type="date"
-                  className="form-control"
-                  value={selectedDate}
-                  onChange={(event) => setSelectedDate(event.target.value)}
-                />
-              </div>
-            )}
-
-            <div className="col-md-5">
-              <label className="form-label">Search Invoice</label>
-              <input
-                type="text"
-                className="form-control"
-                placeholder="Search invoice number, customer, product, or amount"
-                value={searchKeyword}
-                onChange={(event) => setSearchKeyword(event.target.value)}
-              />
-            </div>
-          </div>
+          {renderFilterControls()}
         </div>
       </div>
 
-      <div className="invoice-history-layout">
-        {/* Stage 6: Invoice list */}
-        <div className="card border-0 shadow-sm invoice-list-panel">
+      {/* Stage 6: Compact list and detail layout */}
+      <div className="invoice-pro-history-layout">
+        <div className="card border-0 shadow-sm invoice-pro-list-panel">
           <div className="card-body">
-            <div className="d-flex justify-content-between align-items-center mb-3">
+            <div className="invoice-pro-section-title">
               <div>
                 <h5 className="mb-1">Invoice History</h5>
                 <p className="text-muted mb-0">
-                  Showing {filteredInvoices.length} of {invoices.length} invoices
+                  {filteredInvoices.length} of {invoices.length} invoices
                 </p>
               </div>
             </div>
 
-            {filteredInvoices.length === 0 ? (
-              <div className="text-center py-5 text-muted">
-                <i className="bi bi-receipt fs-1"></i>
-                <p className="mt-2 mb-0">No invoices found for this filter.</p>
-              </div>
-            ) : (
-              <div className="invoice-list">
-                {filteredInvoices.map((invoice) => {
-                  const invoiceId = getInvoiceId(invoice);
-                  const isActive =
-                    getInvoiceId(invoiceToShow) === invoiceId;
-
-                  return (
-                    <button
-                      type="button"
-                      key={invoiceId}
-                      className={
-                        isActive
-                          ? "invoice-list-item invoice-list-item-active"
-                          : "invoice-list-item"
-                      }
-                      onClick={() => setSelectedInvoice(invoice)}
-                    >
-                      <div>
-                        <strong>{getInvoiceNumber(invoice)}</strong>
-                        <div className="small text-muted">
-                          {getCustomerName(invoice)}
-                        </div>
-                        <div className="small text-muted">
-                          {formatDateTime(getCreatedAt(invoice))}
-                        </div>
-                      </div>
-
-                      <div className="text-end">
-                        <strong>{formatPrice(getInvoiceTotal(invoice))}</strong>
-                        <div className="small text-muted">
-                          {getInvoiceItems(invoice).length} items
-                        </div>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+            {renderInvoiceList()}
           </div>
         </div>
 
-        {/* Stage 7: Invoice details */}
-        <div className="card border-0 shadow-sm invoice-detail-panel">
-          <div className="card-body">
-            {!invoiceToShow ? (
-              <div className="text-center py-5 text-muted">
-                <i className="bi bi-file-earmark-text fs-1"></i>
-                <p className="mt-2 mb-0">Select an invoice to view details.</p>
-              </div>
-            ) : (
-              <div>
-                <div className="d-flex justify-content-between align-items-start gap-3 mb-3">
-                  <div>
-                    <h5 className="mb-1">{getInvoiceNumber(invoiceToShow)}</h5>
-                    <p className="text-muted mb-0">
-                      {formatDateTime(getCreatedAt(invoiceToShow))}
-                    </p>
-                  </div>
-
-                  <span className="badge text-bg-success">Completed</span>
-                </div>
-
-                <div className="invoice-detail-meta mb-3">
-                  <div>
-                    <div className="small text-muted">Customer</div>
-                    <strong>{getCustomerName(invoiceToShow)}</strong>
-                  </div>
-
-                  <div>
-                    <div className="small text-muted">Invoice ID</div>
-                    <strong>{getInvoiceId(invoiceToShow) || "-"}</strong>
-                  </div>
-
-                  <div>
-                    <div className="small text-muted">Items</div>
-                    <strong>{getInvoiceItems(invoiceToShow).length}</strong>
-                  </div>
-                </div>
-
-                <div className="invoice-items-list">
-                  {getInvoiceItems(invoiceToShow).map((item, index) => (
-                    <div className="invoice-item-row" key={index}>
-                      <div>
-                        <strong>{getItemProductName(item)}</strong>
-                        <div className="small text-muted">
-                          Qty: {item.quantity} × {formatPrice(getItemUnitPrice(item))}
-                        </div>
-                      </div>
-
-                      <strong>{formatPrice(getItemLineTotal(item))}</strong>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="invoice-total-box mt-3">
-                  <span>Grand Total</span>
-                  <strong>{formatPrice(getInvoiceTotal(invoiceToShow))}</strong>
-                </div>
-              </div>
-            )}
-          </div>
+        <div className="card border-0 shadow-sm invoice-pro-detail-panel">
+          <div className="card-body">{renderInvoiceDetails()}</div>
         </div>
       </div>
     </div>

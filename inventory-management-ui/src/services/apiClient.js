@@ -1,5 +1,8 @@
 import axios from "axios";
-import { getAuthorizationHeader, removeAuthData } from "../utils/authUtil";
+import {
+  getAuthorizationHeader,
+  removeAuthData,
+} from "../utils/authUtil";
 
 const apiClient = axios.create({
   baseURL: "http://localhost:8080",
@@ -8,18 +11,50 @@ const apiClient = axios.create({
   },
 });
 
+/**
+ * Only these authentication endpoints are public.
+ *
+ * /api/auth/register is intentionally not included because it requires
+ * an authenticated ADMIN Bearer token.
+ */
+const PUBLIC_ENDPOINTS = new Set([
+  "/api/auth/login",
+  "/api/auth/forgot-password",
+  "/api/auth/reset-password",
+]);
+
+const getRequestPath = (url) => {
+  if (!url) {
+    return "";
+  }
+
+  return url.split("?")[0];
+};
+
+const isPublicEndpoint = (url) => {
+  return PUBLIC_ENDPOINTS.has(getRequestPath(url));
+};
+
+/**
+ * Request interceptor
+ *
+ * Public endpoints:
+ * No JWT is attached.
+ *
+ * Protected endpoints:
+ * Authorization: Bearer <token>
+ */
 apiClient.interceptors.request.use(
   (config) => {
-    const publicUrls = ["/api/auth/login"];
+    if (isPublicEndpoint(config.url)) {
+      return config;
+    }
 
-    const isPublicUrl = publicUrls.some((url) => config.url === url);
+    const authorizationHeader = getAuthorizationHeader();
 
-    if (!isPublicUrl) {
-      const authorizationHeader = getAuthorizationHeader();
-
-      if (authorizationHeader) {
-        config.headers.Authorization = authorizationHeader;
-      }
+    if (authorizationHeader) {
+      config.headers = config.headers || {};
+      config.headers.Authorization = authorizationHeader;
     }
 
     return config;
@@ -29,12 +64,28 @@ apiClient.interceptors.request.use(
   }
 );
 
+/**
+ * Response interceptor
+ *
+ * 401 from a protected endpoint:
+ * Remove expired or invalid authentication data.
+ *
+ * 401 from login/reset-password:
+ * Preserve the current storage because these are public requests and the
+ * page must display the backend error.
+ *
+ * 403:
+ * Preserve authentication because the user is logged in but lacks permission.
+ */
 apiClient.interceptors.response.use(
   (response) => {
     return response;
   },
   (error) => {
-    if (error.response?.status === 401) {
+    const status = error.response?.status;
+    const requestWasPublic = isPublicEndpoint(error.config?.url);
+
+    if (status === 401 && !requestWasPublic) {
       removeAuthData();
     }
 

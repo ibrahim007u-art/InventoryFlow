@@ -9,7 +9,9 @@ import java.util.List;
 
 @Getter
 @Setter
-public class SalesInvoiceResponse {
+public class
+
+SalesInvoiceResponse {
 
     private Long invoiceId;
 

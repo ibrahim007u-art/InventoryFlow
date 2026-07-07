@@ -59,6 +59,20 @@ function StockMovementPage() {
     });
   };
 
+  const formatShortDate = (dateValue) => {
+    const date = new Date(dateValue);
+
+    if (Number.isNaN(date.getTime())) {
+      return "-";
+    }
+
+    return date.toLocaleDateString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
+  };
+
   const normalizeMovementList = (data) => {
     if (Array.isArray(data)) return data;
     if (Array.isArray(data?.content)) return data.content;
@@ -181,6 +195,15 @@ function StockMovementPage() {
     return "Stock Movement";
   };
 
+  const getMovementBadgeClass = (movement) => {
+    const type = getNormalizedMovementType(movement);
+
+    if (type === "IN") return "badge text-bg-success";
+    if (type === "OUT") return "badge text-bg-danger";
+
+    return "badge text-bg-dark";
+  };
+
   const getWeekRange = (weekNumber) => {
     const week = Number(weekNumber);
 
@@ -198,15 +221,6 @@ function StockMovementPage() {
       firstDate.getMonth() === secondDate.getMonth() &&
       firstDate.getDate() === secondDate.getDate()
     );
-  };
-
-  const getMovementBadgeClass = (movement) => {
-    const type = getNormalizedMovementType(movement);
-
-    if (type === "IN") return "badge text-bg-success";
-    if (type === "OUT") return "badge text-bg-danger";
-
-    return "badge text-bg-dark";
   };
 
   // Stage 1: Load stock movement history
@@ -270,7 +284,7 @@ function StockMovementPage() {
     );
   }, [movements]);
 
-  // Stage 2: Filter movements by date, type, product, and search
+  // Stage 2: Filter movements
   const filteredMovements = useMemo(() => {
     return movements.filter((movement) => {
       const movementDate = new Date(getMovementDate(movement));
@@ -426,6 +440,275 @@ function StockMovementPage() {
     setSelectedMovement(movements[0] || null);
   };
 
+  const summaryCards = [
+    {
+      label: "Movements",
+      value: summary.totalMovements,
+      icon: "bi-arrow-left-right",
+      className: "text-primary",
+    },
+    {
+      label: "Stock IN",
+      value: summary.totalInQuantity,
+      icon: "bi-arrow-down-circle",
+      className: "text-success",
+    },
+    {
+      label: "Stock OUT",
+      value: summary.totalOutQuantity,
+      icon: "bi-arrow-up-circle",
+      className: "text-danger",
+    },
+    {
+      label: "Net Qty",
+      value: summary.netQuantity,
+      icon: "bi-calculator",
+      className: summary.netQuantity >= 0 ? "text-dark" : "text-danger",
+    },
+  ];
+
+  const renderPeriodControls = () => {
+    return (
+      <div className="stock-pro-filter-grid">
+        {(filterType === "YEAR" ||
+          filterType === "MONTH" ||
+          filterType === "WEEK") && (
+          <div>
+            <label className="form-label">Year</label>
+            <select
+              className="form-select"
+              value={selectedYear}
+              onChange={(event) => setSelectedYear(event.target.value)}
+            >
+              {availableYears.map((year) => (
+                <option key={year} value={year}>
+                  {year}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        {(filterType === "MONTH" || filterType === "WEEK") && (
+          <div>
+            <label className="form-label">Month</label>
+            <select
+              className="form-select"
+              value={selectedMonth}
+              onChange={(event) => setSelectedMonth(event.target.value)}
+            >
+              {monthNames.map((month) => (
+                <option key={month.value} value={month.value}>
+                  {month.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        {filterType === "WEEK" && (
+          <div>
+            <label className="form-label">Week</label>
+            <select
+              className="form-select"
+              value={selectedWeek}
+              onChange={(event) => setSelectedWeek(event.target.value)}
+            >
+              <option value="1">Week 1: 1 - 7</option>
+              <option value="2">Week 2: 8 - 14</option>
+              <option value="3">Week 3: 15 - 21</option>
+              <option value="4">Week 4: 22 - 28</option>
+              <option value="5">Week 5: 29 - End</option>
+            </select>
+          </div>
+        )}
+
+        {filterType === "DAY" && (
+          <div>
+            <label className="form-label">Date</label>
+            <input
+              type="date"
+              className="form-control"
+              value={selectedDate}
+              onChange={(event) => setSelectedDate(event.target.value)}
+            />
+          </div>
+        )}
+
+        <div>
+          <label className="form-label">Movement Type</label>
+          <select
+            className="form-select"
+            value={movementTypeFilter}
+            onChange={(event) => setMovementTypeFilter(event.target.value)}
+          >
+            <option value="ALL">All Types</option>
+            <option value="IN">Stock IN</option>
+            <option value="OUT">Stock OUT</option>
+          </select>
+        </div>
+
+        <div>
+          <label className="form-label">Product</label>
+          <select
+            className="form-select"
+            value={selectedProductKey}
+            onChange={(event) => setSelectedProductKey(event.target.value)}
+          >
+            <option value="ALL">All Products</option>
+
+            {productOptions.map((product) => (
+              <option key={product.key} value={product.key}>
+                {product.name} - {product.sku}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="stock-pro-search-field">
+          <label className="form-label">Search Movement</label>
+          <input
+            type="text"
+            className="form-control"
+            placeholder="Product, SKU, category, supplier, note, or quantity"
+            value={searchKeyword}
+            onChange={(event) => setSearchKeyword(event.target.value)}
+          />
+        </div>
+      </div>
+    );
+  };
+
+  const renderMovementList = () => {
+    if (filteredMovements.length === 0) {
+      return (
+        <div className="stock-pro-empty-state">
+          <i className="bi bi-arrow-left-right"></i>
+          <p className="mb-0">No stock movements found for this filter.</p>
+        </div>
+      );
+    }
+
+    return (
+      <div className="stock-pro-list">
+        {filteredMovements.map((movement, index) => {
+          const movementId = getMovementId(movement) ?? index;
+          const isActive = getMovementId(movementToShow) === getMovementId(movement);
+          const movementType = getNormalizedMovementType(movement);
+
+          return (
+            <button
+              type="button"
+              key={movementId}
+              className={
+                isActive
+                  ? "stock-pro-list-item stock-pro-list-item-active"
+                  : "stock-pro-list-item"
+              }
+              onClick={() => setSelectedMovement(movement)}
+            >
+              <div className="stock-pro-list-main">
+                <div>
+                  <strong>{getProductName(movement)}</strong>
+                  <span>SKU: {getProductSku(movement)}</span>
+                </div>
+
+                <div className="stock-pro-list-qty">
+                  <span className={getMovementBadgeClass(movement)}>
+                    {movementType}
+                  </span>
+                  <strong>Qty {Math.abs(getMovementQuantity(movement))}</strong>
+                </div>
+              </div>
+
+              <div className="stock-pro-list-meta">
+                <span>
+                  <i className="bi bi-calendar3 me-1"></i>
+                  {formatShortDate(getMovementDate(movement))}
+                </span>
+
+                <span>
+                  <i className="bi bi-tag me-1"></i>
+                  {getProductCategory(movement)}
+                </span>
+
+                <span>
+                  <i className="bi bi-info-circle me-1"></i>
+                  {getMovementSource(movement)}
+                </span>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    );
+  };
+
+  const renderMovementDetails = () => {
+    if (!movementToShow) {
+      return (
+        <div className="stock-pro-empty-state">
+          <i className="bi bi-file-earmark-text"></i>
+          <p className="mb-0">Select a stock movement to view details.</p>
+        </div>
+      );
+    }
+
+    return (
+      <div className="stock-pro-detail">
+        <div className="stock-pro-detail-header">
+          <div>
+            <h5 className="mb-1">{getProductName(movementToShow)}</h5>
+            <p className="text-muted mb-0">
+              {formatDateTime(getMovementDate(movementToShow))}
+            </p>
+          </div>
+
+          <span className={getMovementBadgeClass(movementToShow)}>
+            {getNormalizedMovementType(movementToShow)}
+          </span>
+        </div>
+
+        <div className="stock-pro-detail-quantity">
+          <span>Quantity Change</span>
+          <strong>{Math.abs(getMovementQuantity(movementToShow))}</strong>
+        </div>
+
+        <div className="stock-pro-detail-meta">
+          <div>
+            <span>SKU</span>
+            <strong>{getProductSku(movementToShow)}</strong>
+          </div>
+
+          <div>
+            <span>Category</span>
+            <strong>{getProductCategory(movementToShow)}</strong>
+          </div>
+
+          <div>
+            <span>Supplier</span>
+            <strong>{getProductSupplier(movementToShow)}</strong>
+          </div>
+
+          <div>
+            <span>Source</span>
+            <strong>{getMovementSource(movementToShow)}</strong>
+          </div>
+
+          <div>
+            <span>Movement ID</span>
+            <strong>{getMovementId(movementToShow) || "-"}</strong>
+          </div>
+        </div>
+
+        <div className="stock-pro-note-box">
+          <span>Note / Reason</span>
+          <strong>{getMovementNote(movementToShow)}</strong>
+        </div>
+      </div>
+    );
+  };
+
   if (loading) {
     return (
       <div className="card border-0 shadow-sm">
@@ -439,10 +722,14 @@ function StockMovementPage() {
   if (error) {
     return (
       <div className="alert alert-danger" role="alert">
-        <div className="d-flex justify-content-between align-items-center">
+        <div className="d-flex justify-content-between align-items-center gap-3">
           <span>{error}</span>
 
-          <button className="btn btn-sm btn-outline-danger" onClick={loadStockMovements}>
+          <button
+            type="button"
+            className="btn btn-sm btn-outline-danger"
+            onClick={loadStockMovements}
+          >
             Retry
           </button>
         </div>
@@ -451,60 +738,45 @@ function StockMovementPage() {
   }
 
   return (
-    <div>
-      {/* Stage 4: Stock movement summary cards */}
-      <div className="stock-summary-grid mb-3">
-        <div className="card border-0 shadow-sm">
-          <div className="card-body">
-            <div className="text-muted small">Total Movements</div>
-            <h4 className="mb-0">{summary.totalMovements}</h4>
-          </div>
-        </div>
+    <div className="stock-pro-page">
+      {/* Stage 4: Compact stock movement summary */}
+      <div className="stock-pro-summary-grid mb-3">
+        {summaryCards.map((card) => (
+          <div className="stock-pro-summary-card" key={card.label}>
+            <div>
+              <span>{card.label}</span>
+              <strong>{card.value}</strong>
+            </div>
 
-        <div className="card border-0 shadow-sm">
-          <div className="card-body">
-            <div className="text-muted small">Stock IN Qty</div>
-            <h4 className="mb-0 text-success">{summary.totalInQuantity}</h4>
+            <i className={`bi ${card.icon} ${card.className}`}></i>
           </div>
-        </div>
-
-        <div className="card border-0 shadow-sm">
-          <div className="card-body">
-            <div className="text-muted small">Stock OUT Qty</div>
-            <h4 className="mb-0 text-danger">{summary.totalOutQuantity}</h4>
-          </div>
-        </div>
-
-        <div className="card border-0 shadow-sm">
-          <div className="card-body">
-            <div className="text-muted small">Net Quantity</div>
-            <h4
-              className={
-                summary.netQuantity >= 0
-                  ? "mb-0 text-success"
-                  : "mb-0 text-danger"
-              }
-            >
-              {summary.netQuantity >= 0 ? `+${summary.netQuantity}` : summary.netQuantity}
-            </h4>
-          </div>
-        </div>
-
-        <div className="card border-0 shadow-sm">
-          <div className="card-body">
-            <div className="text-muted small">Selected Period</div>
-            <h6 className="mb-0">{getSelectedPeriodLabel()}</h6>
-          </div>
-        </div>
+        ))}
       </div>
 
-      {/* Stage 5: Calendar and stock movement filters */}
-      <div className="card border-0 shadow-sm mb-3">
+      {/* Stage 5: Compact movement filters */}
+      <div className="card border-0 shadow-sm mb-3 stock-pro-filter-card">
         <div className="card-body">
-          <div className="stock-filter-actions mb-3">
+          <div className="stock-pro-filter-header">
+            <div>
+              <h5 className="mb-1">Movement Filters</h5>
+              <p className="text-muted mb-0">{getSelectedPeriodLabel()}</p>
+            </div>
+
+            <button
+              type="button"
+              className="btn btn-outline-dark btn-sm"
+              onClick={loadStockMovements}
+            >
+              <i className="bi bi-arrow-clockwise me-1"></i>
+              Refresh
+            </button>
+          </div>
+
+          <div className="stock-pro-filter-actions">
             {["ALL", "TODAY", "YEAR", "MONTH", "WEEK", "DAY"].map((type) => (
               <button
                 key={type}
+                type="button"
                 className={
                   filterType === type
                     ? "btn btn-primary btn-sm"
@@ -520,259 +792,38 @@ function StockMovementPage() {
               </button>
             ))}
 
-            <button className="btn btn-outline-secondary btn-sm" onClick={clearFilters}>
+            <button
+              type="button"
+              className="btn btn-outline-secondary btn-sm"
+              onClick={clearFilters}
+            >
               Clear
             </button>
-
-            <button className="btn btn-outline-dark btn-sm" onClick={loadStockMovements}>
-              Refresh
-            </button>
           </div>
 
-          <div className="row g-3 align-items-end">
-            {(filterType === "YEAR" ||
-              filterType === "MONTH" ||
-              filterType === "WEEK") && (
-              <div className="col-md-3">
-                <label className="form-label">Year</label>
-                <select
-                  className="form-select"
-                  value={selectedYear}
-                  onChange={(event) => setSelectedYear(event.target.value)}
-                >
-                  {availableYears.map((year) => (
-                    <option key={year} value={year}>
-                      {year}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            {(filterType === "MONTH" || filterType === "WEEK") && (
-              <div className="col-md-3">
-                <label className="form-label">Month</label>
-                <select
-                  className="form-select"
-                  value={selectedMonth}
-                  onChange={(event) => setSelectedMonth(event.target.value)}
-                >
-                  {monthNames.map((month) => (
-                    <option key={month.value} value={month.value}>
-                      {month.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            {filterType === "WEEK" && (
-              <div className="col-md-3">
-                <label className="form-label">Week</label>
-                <select
-                  className="form-select"
-                  value={selectedWeek}
-                  onChange={(event) => setSelectedWeek(event.target.value)}
-                >
-                  <option value="1">Week 1: 1 - 7</option>
-                  <option value="2">Week 2: 8 - 14</option>
-                  <option value="3">Week 3: 15 - 21</option>
-                  <option value="4">Week 4: 22 - 28</option>
-                  <option value="5">Week 5: 29 - End</option>
-                </select>
-              </div>
-            )}
-
-            {filterType === "DAY" && (
-              <div className="col-md-3">
-                <label className="form-label">Date</label>
-                <input
-                  type="date"
-                  className="form-control"
-                  value={selectedDate}
-                  onChange={(event) => setSelectedDate(event.target.value)}
-                />
-              </div>
-            )}
-
-            <div className="col-md-3">
-              <label className="form-label">Movement Type</label>
-              <select
-                className="form-select"
-                value={movementTypeFilter}
-                onChange={(event) => setMovementTypeFilter(event.target.value)}
-              >
-                <option value="ALL">All Types</option>
-                <option value="IN">Stock IN</option>
-                <option value="OUT">Stock OUT</option>
-              </select>
-            </div>
-
-            <div className="col-md-4">
-              <label className="form-label">Product</label>
-              <select
-                className="form-select"
-                value={selectedProductKey}
-                onChange={(event) => setSelectedProductKey(event.target.value)}
-              >
-                <option value="ALL">All Products</option>
-
-                {productOptions.map((product) => (
-                  <option key={product.key} value={product.key}>
-                    {product.name} {product.sku && product.sku !== "-" ? `(${product.sku})` : ""}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="col-md-5">
-              <label className="form-label">Search Movement</label>
-              <input
-                type="text"
-                className="form-control"
-                placeholder="Search product, SKU, category, supplier, note, or type"
-                value={searchKeyword}
-                onChange={(event) => setSearchKeyword(event.target.value)}
-              />
-            </div>
-          </div>
+          {renderPeriodControls()}
         </div>
       </div>
 
-      <div className="stock-movement-layout">
-        {/* Stage 6: Stock movement list */}
-        <div className="card border-0 shadow-sm stock-movement-list-panel">
+      {/* Stage 6: Compact list and detail layout */}
+      <div className="stock-pro-layout">
+        <div className="card border-0 shadow-sm stock-pro-list-panel">
           <div className="card-body">
-            <div className="d-flex justify-content-between align-items-center mb-3">
+            <div className="stock-pro-section-title">
               <div>
-                <h5 className="mb-1">Stock Movement History</h5>
+                <h5 className="mb-1">Movement History</h5>
                 <p className="text-muted mb-0">
-                  Showing {filteredMovements.length} of {movements.length} movements
+                  {filteredMovements.length} of {movements.length} movements
                 </p>
               </div>
             </div>
 
-            {filteredMovements.length === 0 ? (
-              <div className="text-center py-5 text-muted">
-                <i className="bi bi-clock-history fs-1"></i>
-                <p className="mt-2 mb-0">No stock movements found for this filter.</p>
-              </div>
-            ) : (
-              <div className="stock-movement-list">
-                {filteredMovements.map((movement) => {
-                  const movementId = getMovementId(movement);
-                  const isActive = getMovementId(movementToShow) === movementId;
-                  const type = getNormalizedMovementType(movement);
-                  const quantity = Math.abs(getMovementQuantity(movement));
-
-                  return (
-                    <button
-                      type="button"
-                      key={movementId}
-                      className={
-                        isActive
-                          ? "stock-movement-item stock-movement-item-active"
-                          : "stock-movement-item"
-                      }
-                      onClick={() => setSelectedMovement(movement)}
-                    >
-                      <div className="stock-movement-main">
-                        <div>
-                          <strong>{getProductName(movement)}</strong>
-                          <div className="small text-muted">
-                            SKU: {getProductSku(movement)}
-                          </div>
-                          <div className="small text-muted">
-                            {formatDateTime(getMovementDate(movement))}
-                          </div>
-                        </div>
-
-                        <div className="text-end">
-                          <span className={getMovementBadgeClass(movement)}>
-                            {type}
-                          </span>
-                          <div className="fw-semibold mt-1">Qty: {quantity}</div>
-                        </div>
-                      </div>
-
-                      <div className="small text-muted mt-2">
-                        Source: {getMovementSource(movement)}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+            {renderMovementList()}
           </div>
         </div>
 
-        {/* Stage 7: Stock movement details */}
-        <div className="card border-0 shadow-sm stock-movement-detail-panel">
-          <div className="card-body">
-            {!movementToShow ? (
-              <div className="text-center py-5 text-muted">
-                <i className="bi bi-file-earmark-text fs-1"></i>
-                <p className="mt-2 mb-0">Select a movement to view details.</p>
-              </div>
-            ) : (
-              <div>
-                <div className="d-flex justify-content-between align-items-start gap-3 mb-3">
-                  <div>
-                    <h5 className="mb-1">{getProductName(movementToShow)}</h5>
-                    <p className="text-muted mb-0">
-                      {formatDateTime(getMovementDate(movementToShow))}
-                    </p>
-                  </div>
-
-                  <span className={getMovementBadgeClass(movementToShow)}>
-                    {getNormalizedMovementType(movementToShow)}
-                  </span>
-                </div>
-
-                <div className="stock-movement-detail-meta mb-3">
-                  <div>
-                    <div className="small text-muted">Movement ID</div>
-                    <strong>{getMovementId(movementToShow) || "-"}</strong>
-                  </div>
-
-                  <div>
-                    <div className="small text-muted">Quantity</div>
-                    <strong>{Math.abs(getMovementQuantity(movementToShow))}</strong>
-                  </div>
-
-                  <div>
-                    <div className="small text-muted">Source</div>
-                    <strong>{getMovementSource(movementToShow)}</strong>
-                  </div>
-
-                  <div>
-                    <div className="small text-muted">SKU</div>
-                    <strong>{getProductSku(movementToShow)}</strong>
-                  </div>
-
-                  <div>
-                    <div className="small text-muted">Category</div>
-                    <strong>{getProductCategory(movementToShow)}</strong>
-                  </div>
-
-                  <div>
-                    <div className="small text-muted">Supplier</div>
-                    <strong>{getProductSupplier(movementToShow)}</strong>
-                  </div>
-                </div>
-
-                <div className="stock-movement-note-box">
-                  <div className="small text-muted mb-1">Note / Reason</div>
-                  <strong>{getMovementNote(movementToShow)}</strong>
-                </div>
-
-                <div className="stock-movement-note-box mt-3">
-                  <div className="small text-muted mb-1">Raw Movement Type</div>
-                  <strong>{getRawMovementType(movementToShow) || "-"}</strong>
-                </div>
-              </div>
-            )}
-          </div>
+        <div className="card border-0 shadow-sm stock-pro-detail-panel">
+          <div className="card-body">{renderMovementDetails()}</div>
         </div>
       </div>
     </div>

@@ -137,13 +137,25 @@ function DashboardPage() {
   };
 
   const getInventoryItemValue = (item) => {
-    return Number(
+    const directValue = Number(
       item?.totalValue ??
         item?.inventoryValue ??
         item?.stockValue ??
         item?.value ??
-        getProductPrice(item) * getInventoryQuantity(item)
+        0
     );
+
+    const calculatedValue = getProductPrice(item) * getInventoryQuantity(item);
+
+    if (directValue > 0) {
+      return directValue;
+    }
+
+    if (calculatedValue > 0) {
+      return calculatedValue;
+    }
+
+    return 0;
   };
 
   const getInventoryValueTotalFromResponse = (data, items) => {
@@ -478,64 +490,150 @@ function DashboardPage() {
     return "All Time";
   };
 
-  const renderQuickActions = () => {
-    const actions = adminUser
-      ? [
-          {
-            label: "New Sale",
-            path: "/sales",
-            icon: "bi-cart-plus",
-            text: "Create a bill",
-          },
-          {
-            label: "Add Product",
-            path: "/products",
-            icon: "bi-box-seam",
-            text: "Manage products",
-          },
-          {
-            label: "Add Stock",
-            path: "/inventory",
-            icon: "bi-plus-circle",
-            text: "Update inventory",
-          },
-          {
-            label: "View Reports",
-            path: "/reports",
-            icon: "bi-bar-chart",
-            text: "Business reports",
-          },
-        ]
-      : [
-          {
-            label: "New Sale",
-            path: "/sales",
-            icon: "bi-cart-plus",
-            text: "Create a bill",
-          },
-          {
-            label: "View Products",
-            path: "/products",
-            icon: "bi-box-seam",
-            text: "Check products",
-          },
-          {
-            label: "View Inventory",
-            path: "/inventory",
-            icon: "bi-stack",
-            text: "Check stock",
-          },
-          {
-            label: "View Reports",
-            path: "/reports",
-            icon: "bi-bar-chart",
-            text: "Read reports",
-          },
-        ];
+  const renderSectionHeader = (title, subtitle, linkText, linkTo) => {
+    return (
+      <div className="dashboard-section-header">
+        <div>
+          <h5 className="mb-1">{title}</h5>
+          <p className="text-muted mb-0">{subtitle}</p>
+        </div>
 
+        {linkText && linkTo && (
+          <Link className="btn btn-sm btn-outline-primary dashboard-section-link" to={linkTo}>
+            {linkText}
+          </Link>
+        )}
+      </div>
+    );
+  };
+
+  const quickActions = adminUser
+    ? [
+        {
+          label: "New Sale",
+          path: "/sales",
+          icon: "bi-cart-plus",
+          text: "Create a bill",
+        },
+        {
+          label: "Add Product",
+          path: "/products",
+          icon: "bi-box-seam",
+          text: "Manage products",
+        },
+        {
+          label: "Add Stock",
+          path: "/inventory",
+          icon: "bi-plus-circle",
+          text: "Update inventory",
+        },
+        {
+          label: "View Reports",
+          path: "/reports",
+          icon: "bi-bar-chart",
+          text: "Business reports",
+        },
+      ]
+    : [
+        {
+          label: "New Sale",
+          path: "/sales",
+          icon: "bi-cart-plus",
+          text: "Create a bill",
+        },
+        {
+          label: "View Products",
+          path: "/products",
+          icon: "bi-box-seam",
+          text: "Check products",
+        },
+        {
+          label: "View Inventory",
+          path: "/inventory",
+          icon: "bi-stack",
+          text: "Check stock",
+        },
+        {
+          label: "View Reports",
+          path: "/reports",
+          icon: "bi-bar-chart",
+          text: "Read reports",
+        },
+      ];
+
+  const summaryCards = [
+    {
+      label: "Total Products",
+      value: dashboardSummary.totalProducts,
+      icon: "bi-box-seam",
+      iconClass: "text-primary",
+    },
+    {
+      label: "Categories",
+      value: dashboardSummary.totalCategories,
+      icon: "bi-tags",
+      iconClass: "text-info",
+    },
+    {
+      label: "Suppliers",
+      value: dashboardSummary.totalSuppliers,
+      icon: "bi-truck",
+      iconClass: "text-secondary",
+    },
+    {
+      label: "Inventory Records",
+      value: dashboardSummary.totalInventories,
+      icon: "bi-stack",
+      iconClass: "text-dark",
+    },
+    {
+      label: "Inventory Value",
+      value: formatPrice(dashboardSummary.inventoryValue),
+      icon: "bi-cash-stack",
+      iconClass: "text-success",
+    },
+    {
+      label: "Sales Amount",
+      value: formatPrice(dashboardSummary.salesAmount),
+      icon: "bi-receipt",
+      iconClass: "text-primary",
+      subText: `${dashboardSummary.salesCount} invoices • ${getPeriodLabel()}`,
+    },
+  ];
+
+  const alertCards = [
+    {
+      label: "Low Stock Items",
+      value: dashboardSummary.lowStockCount,
+      icon: "bi-exclamation-triangle",
+      className: "dashboard-alert-card dashboard-alert-warning",
+    },
+    {
+      label: "Out Of Stock Items",
+      value: dashboardSummary.outOfStockCount,
+      icon: "bi-x-octagon",
+      className: "dashboard-alert-card dashboard-alert-danger",
+    },
+    {
+      label: "Stock IN Qty",
+      value: dashboardSummary.stockInQuantity,
+      icon: "bi-arrow-down-circle",
+      className: "dashboard-alert-card dashboard-alert-success",
+      subText: getPeriodLabel(),
+    },
+    {
+      label: "Stock OUT Qty",
+      value: dashboardSummary.stockOutQuantity,
+      icon: "bi-arrow-up-circle",
+      className: "dashboard-alert-card dashboard-alert-danger",
+      subText: getPeriodLabel(),
+    },
+  ];
+
+  const renderQuickActions = () => {
     return (
       <div className="dashboard-actions-grid">
-        {actions.map((action) => (
+        {quickActions.map((action) => (
           <Link className="dashboard-action-card" to={action.path} key={action.label}>
             <i className={`bi ${action.icon}`}></i>
 
@@ -563,7 +661,7 @@ function DashboardPage() {
       <div className="dashboard-preview-list">
         {items.map((item, index) => (
           <div className="dashboard-preview-item" key={`${getProductSku(item)}-${index}`}>
-            <div>
+            <div className="dashboard-preview-info">
               <strong>{getProductName(item)}</strong>
               <div className="small text-muted">SKU: {getProductSku(item)}</div>
               <div className="small text-muted">
@@ -571,7 +669,7 @@ function DashboardPage() {
               </div>
             </div>
 
-            <div className="text-end">
+            <div className="dashboard-preview-status">
               <span
                 className={
                   type === "LOW"
@@ -581,6 +679,7 @@ function DashboardPage() {
               >
                 {type === "LOW" ? "Low Stock" : "Out Of Stock"}
               </span>
+
               <div className="small mt-1">
                 Qty {getInventoryQuantity(item)} / Min {getMinimumStock(item)}
               </div>
@@ -605,14 +704,14 @@ function DashboardPage() {
       <div className="dashboard-preview-list">
         {recentMovements.map((movement) => (
           <div className="dashboard-preview-item" key={getMovementId(movement)}>
-            <div>
+            <div className="dashboard-preview-info">
               <strong>{getMovementProductName(movement)}</strong>
               <div className="small text-muted">SKU: {getMovementProductSku(movement)}</div>
               <div className="small text-muted">{formatDateTime(getMovementDate(movement))}</div>
               <div className="small text-muted">Note: {getMovementNote(movement)}</div>
             </div>
 
-            <div className="text-end">
+            <div className="dashboard-preview-status">
               <span className={getMovementBadgeClass(movement)}>
                 {getMovementType(movement)}
               </span>
@@ -649,16 +748,16 @@ function DashboardPage() {
   }
 
   return (
-    <div>
+    <div className="dashboard-page">
       {warning && (
         <div className="alert alert-warning" role="alert">
           {warning}
         </div>
       )}
 
-      {/* Stage 3: Welcome and quick period filter */}
+      {/* Stage 3: Mobile-friendly welcome section */}
       <div className="dashboard-hero-card mb-3">
-        <div>
+        <div className="dashboard-hero-content">
           <p className="text-muted mb-1">Welcome back</p>
           <h4 className="mb-1">{user?.name || "User"}</h4>
           <p className="mb-0">
@@ -695,137 +794,66 @@ function DashboardPage() {
         </div>
       </div>
 
-      {/* Stage 4: Main business summary cards */}
+      {/* Stage 4: Main summary cards */}
       <div className="dashboard-summary-grid mb-3">
-        <div className="card border-0 shadow-sm">
-          <div className="card-body">
-            <div className="dashboard-summary-icon text-primary">
-              <i className="bi bi-box-seam"></i>
-            </div>
-            <div className="text-muted small">Total Products</div>
-            <h4 className="mb-0">{dashboardSummary.totalProducts}</h4>
-          </div>
-        </div>
+        {summaryCards.map((card) => (
+          <div className="card border-0 shadow-sm dashboard-summary-card" key={card.label}>
+            <div className="card-body">
+              <div className={`dashboard-summary-icon ${card.iconClass}`}>
+                <i className={`bi ${card.icon}`}></i>
+              </div>
 
-        <div className="card border-0 shadow-sm">
-          <div className="card-body">
-            <div className="dashboard-summary-icon text-info">
-              <i className="bi bi-tags"></i>
-            </div>
-            <div className="text-muted small">Categories</div>
-            <h4 className="mb-0">{dashboardSummary.totalCategories}</h4>
-          </div>
-        </div>
+              <div className="text-muted small">{card.label}</div>
+              <h4 className="mb-0">{card.value}</h4>
 
-        <div className="card border-0 shadow-sm">
-          <div className="card-body">
-            <div className="dashboard-summary-icon text-secondary">
-              <i className="bi bi-truck"></i>
-            </div>
-            <div className="text-muted small">Suppliers</div>
-            <h4 className="mb-0">{dashboardSummary.totalSuppliers}</h4>
-          </div>
-        </div>
-
-        <div className="card border-0 shadow-sm">
-          <div className="card-body">
-            <div className="dashboard-summary-icon text-dark">
-              <i className="bi bi-stack"></i>
-            </div>
-            <div className="text-muted small">Inventory Records</div>
-            <h4 className="mb-0">{dashboardSummary.totalInventories}</h4>
-          </div>
-        </div>
-
-        <div className="card border-0 shadow-sm">
-          <div className="card-body">
-            <div className="dashboard-summary-icon text-success">
-              <i className="bi bi-cash-stack"></i>
-            </div>
-            <div className="text-muted small">Inventory Value</div>
-            <h4 className="mb-0">{formatPrice(dashboardSummary.inventoryValue)}</h4>
-          </div>
-        </div>
-
-        <div className="card border-0 shadow-sm">
-          <div className="card-body">
-            <div className="dashboard-summary-icon text-primary">
-              <i className="bi bi-receipt"></i>
-            </div>
-            <div className="text-muted small">Sales Amount</div>
-            <h4 className="mb-0">{formatPrice(dashboardSummary.salesAmount)}</h4>
-            <div className="small text-muted">
-              {dashboardSummary.salesCount} invoices • {getPeriodLabel()}
+              {card.subText && (
+                <div className="small text-muted">{card.subText}</div>
+              )}
             </div>
           </div>
-        </div>
+        ))}
       </div>
 
       {/* Stage 5: Stock alert cards */}
       <div className="dashboard-alert-grid mb-3">
-        <div className="dashboard-alert-card dashboard-alert-warning">
-          <div>
-            <div className="text-muted small">Low Stock Items</div>
-            <h4 className="mb-0">{dashboardSummary.lowStockCount}</h4>
-          </div>
-          <i className="bi bi-exclamation-triangle"></i>
-        </div>
+        {alertCards.map((card) => (
+          <div className={card.className} key={card.label}>
+            <div>
+              <div className="text-muted small">{card.label}</div>
+              <h4 className="mb-0">{card.value}</h4>
 
-        <div className="dashboard-alert-card dashboard-alert-danger">
-          <div>
-            <div className="text-muted small">Out Of Stock Items</div>
-            <h4 className="mb-0">{dashboardSummary.outOfStockCount}</h4>
-          </div>
-          <i className="bi bi-x-octagon"></i>
-        </div>
+              {card.subText && (
+                <div className="small text-muted">{card.subText}</div>
+              )}
+            </div>
 
-        <div className="dashboard-alert-card dashboard-alert-success">
-          <div>
-            <div className="text-muted small">Stock IN Qty</div>
-            <h4 className="mb-0">{dashboardSummary.stockInQuantity}</h4>
-            <div className="small text-muted">{getPeriodLabel()}</div>
+            <i className={`bi ${card.icon}`}></i>
           </div>
-          <i className="bi bi-arrow-down-circle"></i>
-        </div>
-
-        <div className="dashboard-alert-card dashboard-alert-danger">
-          <div>
-            <div className="text-muted small">Stock OUT Qty</div>
-            <h4 className="mb-0">{dashboardSummary.stockOutQuantity}</h4>
-            <div className="small text-muted">{getPeriodLabel()}</div>
-          </div>
-          <i className="bi bi-arrow-up-circle"></i>
-        </div>
+        ))}
       </div>
 
       {/* Stage 6: Quick actions */}
       <div className="card border-0 shadow-sm mb-3">
         <div className="card-body">
-          <div className="d-flex justify-content-between align-items-center mb-3">
-            <div>
-              <h5 className="mb-1">Quick Actions</h5>
-              <p className="text-muted mb-0">Open the most used modules quickly.</p>
-            </div>
-          </div>
+          {renderSectionHeader(
+            "Quick Actions",
+            "Open the most used modules quickly."
+          )}
 
           {renderQuickActions()}
         </div>
       </div>
 
+      {/* Stage 7: Stock preview cards */}
       <div className="dashboard-content-grid mb-3">
-        {/* Stage 7: Low-stock and out-of-stock preview */}
         <div className="card border-0 shadow-sm">
           <div className="card-body">
-            <div className="d-flex justify-content-between align-items-start gap-3 mb-3">
-              <div>
-                <h5 className="mb-1">Low Stock Preview</h5>
-                <p className="text-muted mb-0">Top products needing restock.</p>
-              </div>
-
-              <Link className="btn btn-sm btn-outline-primary" to="/inventory">
-                View Inventory
-              </Link>
-            </div>
+            {renderSectionHeader(
+              "Low Stock Preview",
+              "Top products needing restock.",
+              "View Inventory",
+              "/inventory"
+            )}
 
             {renderStockPreview(lowStockPreview, "LOW")}
           </div>
@@ -833,36 +861,28 @@ function DashboardPage() {
 
         <div className="card border-0 shadow-sm">
           <div className="card-body">
-            <div className="d-flex justify-content-between align-items-start gap-3 mb-3">
-              <div>
-                <h5 className="mb-1">Out Of Stock Preview</h5>
-                <p className="text-muted mb-0">Products currently unavailable.</p>
-              </div>
-
-              <Link className="btn btn-sm btn-outline-primary" to="/reports">
-                View Reports
-              </Link>
-            </div>
+            {renderSectionHeader(
+              "Out Of Stock Preview",
+              "Products currently unavailable.",
+              "View Reports",
+              "/reports"
+            )}
 
             {renderStockPreview(outOfStockPreview, "OUT")}
           </div>
         </div>
       </div>
 
+      {/* Stage 8: Sales summary and recent movement cards */}
       <div className="dashboard-content-grid">
-        {/* Stage 8: Sales summary and recent movements */}
         <div className="card border-0 shadow-sm">
           <div className="card-body">
-            <div className="d-flex justify-content-between align-items-start gap-3 mb-3">
-              <div>
-                <h5 className="mb-1">Sales Summary</h5>
-                <p className="text-muted mb-0">{getPeriodLabel()} billing overview.</p>
-              </div>
-
-              <Link className="btn btn-sm btn-outline-primary" to="/invoices">
-                View Invoices
-              </Link>
-            </div>
+            {renderSectionHeader(
+              "Sales Summary",
+              `${getPeriodLabel()} billing overview.`,
+              "View Invoices",
+              "/invoices"
+            )}
 
             <div className="dashboard-sales-box">
               <div>
@@ -885,7 +905,7 @@ function DashboardPage() {
               <div className="small text-muted mb-1">Latest Invoice</div>
 
               {latestInvoice ? (
-                <div className="d-flex justify-content-between gap-3">
+                <div className="dashboard-latest-invoice-row">
                   <div>
                     <strong>{getInvoiceNumber(latestInvoice)}</strong>
                     <div className="small text-muted">
@@ -907,16 +927,12 @@ function DashboardPage() {
 
         <div className="card border-0 shadow-sm">
           <div className="card-body">
-            <div className="d-flex justify-content-between align-items-start gap-3 mb-3">
-              <div>
-                <h5 className="mb-1">Recent Stock Movements</h5>
-                <p className="text-muted mb-0">Latest stock IN and OUT activity.</p>
-              </div>
-
-              <Link className="btn btn-sm btn-outline-primary" to="/stock-movements">
-                View All
-              </Link>
-            </div>
+            {renderSectionHeader(
+              "Recent Stock Movements",
+              "Latest stock IN and OUT activity.",
+              "View All",
+              "/stock-movements"
+            )}
 
             {renderRecentMovements()}
           </div>

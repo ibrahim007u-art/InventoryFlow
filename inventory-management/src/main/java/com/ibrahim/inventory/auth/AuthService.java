@@ -36,15 +36,17 @@ public class AuthService {
 
     public RegisterResponse register(RegisterRequest request) {
 
-        if (appUserRepository.existsByEmail(request.getEmail())) {
+        String normalizedEmail = request.getEmail().trim().toLowerCase();
+
+        if (appUserRepository.existsByEmail(normalizedEmail)) {
             throw new EmailAlreadyExistsException("Email already exists");
         }
 
         String normalizedRole = validateAndNormalizeRole(request.getRole());
 
         AppUser user = new AppUser();
-        user.setName(request.getName());
-        user.setEmail(request.getEmail());
+        user.setName(request.getName().trim());
+        user.setEmail(normalizedEmail);
         user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.setRole(normalizedRole);
 
@@ -61,7 +63,9 @@ public class AuthService {
     public LoginResponse login(LoginRequest request) {
 
         System.out.println("login request service method");
-        AppUser user = appUserRepository.findByEmail(request.getEmail())
+        String normalizedEmail = request.getEmail().trim().toLowerCase();
+
+        AppUser user = appUserRepository.findByEmail(normalizedEmail)
                 .orElseThrow(() -> new InvalidCredentialsException("Invalid email or password"));
 
         boolean passwordMatches = passwordEncoder.matches(
