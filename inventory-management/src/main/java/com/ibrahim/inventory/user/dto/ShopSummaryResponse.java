@@ -1,4 +1,4 @@
-package com.ibrahim.inventory.auth.dto;
+package com.ibrahim.inventory.user.dto;
 
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -9,11 +9,9 @@ import lombok.Setter;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
-public class RegisterResponse {
+public class ShopSummaryResponse {
 
     private Long id;
     private String name;
-    private String email;
-    private String role;
-    private String message;
+    private String status;
 }

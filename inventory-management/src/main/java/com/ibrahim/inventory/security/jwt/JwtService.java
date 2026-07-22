@@ -23,13 +23,18 @@ public class JwtService {
     public String generateToken(AppUser user) {
 
         Date now = new Date();
-        Date expiryDate = new Date(now.getTime() + jwtExpiration);
+        Date expiryDate =
+                new Date(now.getTime() + jwtExpiration);
 
         return Jwts.builder()
                 .subject(user.getEmail())
                 .claim("userId", user.getId())
                 .claim("name", user.getName())
-                .claim("role", user.getRole())
+                .claim("role", user.getRole().name())
+                .claim(
+                        "tokenVersion",
+                        user.getTokenVersion()
+                )
                 .issuedAt(now)
                 .expiration(expiryDate)
                 .signWith(getSigningKey())
@@ -40,16 +45,48 @@ public class JwtService {
         return extractAllClaims(token).getSubject();
     }
 
-    public boolean isTokenValid(String token) {
-        return !isTokenExpired(token);
+    public Integer extractTokenVersion(String token) {
+
+        Number tokenVersion = extractAllClaims(token)
+                .get("tokenVersion", Number.class);
+
+        if (tokenVersion == null) {
+            return null;
+        }
+
+        return tokenVersion.intValue();
+    }
+
+    public boolean isTokenValid(
+            String token,
+            AppUser user
+    ) {
+        String tokenEmail = extractEmail(token);
+
+        Integer tokenVersion =
+                extractTokenVersion(token);
+
+        return tokenEmail != null
+                && tokenEmail.equalsIgnoreCase(user.getEmail())
+                && tokenVersion != null
+                && tokenVersion.equals(user.getTokenVersion())
+                && !isTokenExpired(token);
+    }
+
+    public long getExpirationMilliseconds() {
+        return jwtExpiration;
     }
 
     private boolean isTokenExpired(String token) {
-        Date expirationDate = extractAllClaims(token).getExpiration();
+
+        Date expirationDate =
+                extractAllClaims(token).getExpiration();
+
         return expirationDate.before(new Date());
     }
 
     private Claims extractAllClaims(String token) {
+
         return Jwts.parser()
                 .verifyWith(getSigningKey())
                 .build()
@@ -58,7 +95,10 @@ public class JwtService {
     }
 
     private SecretKey getSigningKey() {
-        byte[] keyBytes = jwtSecret.getBytes(StandardCharsets.UTF_8);
+
+        byte[] keyBytes =
+                jwtSecret.getBytes(StandardCharsets.UTF_8);
+
         return Keys.hmacShaKeyFor(keyBytes);
     }
 }

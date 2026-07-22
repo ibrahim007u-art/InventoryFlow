@@ -1,0 +1,24 @@
+### Repository-wide environment files ###
+.env
+.env.*
+!.env.example
+
+### Repository-wide private keys and certificates ###
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+
+### Backend local property overrides ###
+application-local.properties
+application-prod.properties
+application-secrets.properties
+
+### Build and runtime output ###
+**/target/
+**/dist/
+**/node_modules/
+**/logs/
+*.log

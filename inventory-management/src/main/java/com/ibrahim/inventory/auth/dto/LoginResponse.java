@@ -11,8 +11,10 @@ import lombok.Setter;
 @AllArgsConstructor
 public class LoginResponse {
 
-    private String token;
-    private String type;
+    private String accessToken;
+    private String tokenType;
+    private Long accessTokenExpiresIn;
+
     private Long id;
     private String name;
     private String email;

@@ -1,8 +1,10 @@
 package com.ibrahim.inventory.user;
 
+import com.ibrahim.inventory.entity.Shop;
 import com.ibrahim.inventory.user.dto.ChangePasswordRequest;
 import com.ibrahim.inventory.user.dto.ChangePasswordResponse;
 import com.ibrahim.inventory.user.dto.CurrentUserResponse;
+import com.ibrahim.inventory.user.dto.ShopSummaryResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -31,17 +33,27 @@ public class UserController {
     public ResponseEntity<CurrentUserResponse> getCurrentUser(
             Authentication authentication
     ) {
-        String email = authentication.getName();
+        String email = authentication.getName()
+                .trim()
+                .toLowerCase();
 
-        AppUser user = appUserRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+        AppUser user = appUserRepository.findWithShopByEmail(email)
+                .orElseThrow(() ->
+                        new RuntimeException("User not found")
+                );
 
-        CurrentUserResponse response = new CurrentUserResponse(
-                user.getId(),
-                user.getName(),
-                user.getEmail(),
-                user.getRole()
-        );
+        ShopSummaryResponse shopResponse =
+                createShopSummary(user.getShop());
+
+        CurrentUserResponse response =
+                new CurrentUserResponse(
+                        user.getId(),
+                        user.getName(),
+                        user.getEmail(),
+                        user.getRole().name(),
+                        user.getStatus().name(),
+                        shopResponse
+                );
 
         return ResponseEntity.ok(response);
     }
@@ -53,8 +65,22 @@ public class UserController {
     ) {
         String email = authentication.getName();
 
-        ChangePasswordResponse response = userService.changePassword(email, request);
+        ChangePasswordResponse response =
+                userService.changePassword(email, request);
 
         return ResponseEntity.ok(response);
+    }
+
+    private ShopSummaryResponse createShopSummary(Shop shop) {
+
+        if (shop == null) {
+            return null;
+        }
+
+        return new ShopSummaryResponse(
+                shop.getId(),
+                shop.getName(),
+                shop.getStatus().name()
+        );
     }
 }

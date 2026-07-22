@@ -128,20 +128,7 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(response, HttpStatus.UNAUTHORIZED);
     }
 
-    @ExceptionHandler(InvalidRoleException.class)
-    public ResponseEntity<ApiErrorResponse> handleInvalidRoleException(
-            InvalidRoleException ex,
-            HttpServletRequest request
-    ) {
-        ApiErrorResponse response = buildErrorResponse(
-                HttpStatus.BAD_REQUEST,
-                "Bad Request",
-                ex.getMessage(),
-                request
-        );
 
-        return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
-    }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Map<String, String>> handleDataIntegrityViolation(
@@ -197,6 +184,93 @@ public class GlobalExceptionHandler {
         );
 
         return new ResponseEntity<>(response, HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+
+    @ExceptionHandler(RefreshTokenException.class)
+    public ResponseEntity<ApiErrorResponse> handleRefreshTokenException(
+            RefreshTokenException exception,
+            HttpServletRequest request
+    ) {
+        ApiErrorResponse response = buildErrorResponse(
+                HttpStatus.UNAUTHORIZED,
+                "Unauthorized",
+                exception.getMessage(),
+                request
+        );
+
+        return new ResponseEntity<>(
+                response,
+                HttpStatus.UNAUTHORIZED
+        );
+    }
+
+    @ExceptionHandler(OwnerOnboardingException.class)
+    public ResponseEntity<ApiErrorResponse>
+    handleOwnerOnboardingException(
+            OwnerOnboardingException exception,
+            HttpServletRequest request
+    ) {
+        HttpStatus status =
+                exception.getStatus();
+
+        ApiErrorResponse response =
+                buildErrorResponse(
+                        status,
+                        status.getReasonPhrase(),
+                        exception.getMessage(),
+                        request
+                );
+
+        return new ResponseEntity<>(
+                response,
+                status
+        );
+    }
+
+    @ExceptionHandler(TeamInvitationException.class)
+    public ResponseEntity<ApiErrorResponse>
+    handleTeamInvitationException(
+            TeamInvitationException exception,
+            HttpServletRequest request
+    ) {
+        HttpStatus status =
+                exception.getStatus();
+
+        ApiErrorResponse response =
+                buildErrorResponse(
+                        status,
+                        status.getReasonPhrase(),
+                        exception.getMessage(),
+                        request
+                );
+
+        return new ResponseEntity<>(
+                response,
+                status
+        );
+    }
+
+    @ExceptionHandler(ShopLifecycleException.class)
+    public ResponseEntity<ApiErrorResponse>
+    handleShopLifecycleException(
+            ShopLifecycleException exception,
+            HttpServletRequest request
+    ) {
+        HttpStatus status =
+                exception.getStatus();
+
+        ApiErrorResponse response =
+                buildErrorResponse(
+                        status,
+                        status.getReasonPhrase(),
+                        exception.getMessage(),
+                        request
+                );
+
+        return new ResponseEntity<>(
+                response,
+                status
+        );
     }
 
 
