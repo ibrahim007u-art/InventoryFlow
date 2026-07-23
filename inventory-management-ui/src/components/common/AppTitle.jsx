@@ -8,6 +8,7 @@ import RoleActionDemo from "./RoleActionDemo";
 import CategoryFormDemo from "./CategoryFormDemo";
 
 function AppTitle() {
+  
   const appName = "InventoryFlow";
   const projectName = "SMB Inventory Management System V1";
   const statusMessage = "useEffect Learning Started Successfully";
