@@ -1,29 +1,20 @@
-// Import React Router route components.
 import {
   Navigate,
   Route,
   Routes,
 } from "react-router-dom";
 
-// Import normal authentication protection.
 import ProtectedRoute from "./ProtectedRoute";
 
-// Import ADMIN-only route protection.
-import AdminRoute from "./AdminRoute";
-
-// Import the shared protected application layout.
 import MainLayout from "../layouts/MainLayout";
 
-// Import public authentication pages.
 import LoginPage from "../pages/Auth/LoginPage";
 import ForgotPasswordPage from "../pages/Auth/ForgotPasswordPage";
 import ResetPasswordPage from "../pages/Auth/ResetPasswordPage";
-
-// Import ADMIN registration and access-denied pages.
-import RegisterPage from "../pages/Auth/RegisterPage";
 import AccessDeniedPage from "../pages/Auth/AccessDeniedPage";
 
-// Import existing InventoryFlow business pages.
+import LandingPage from "../pages/Public/LandingPage";
+
 import DashboardPage from "../pages/Dashboard/DashboardPage";
 import SalesPage from "../pages/Sales/SalesPage";
 import ProductPage from "../pages/Products/ProductPage";
@@ -34,43 +25,107 @@ import StockMovementPage from "../pages/StockMovements/StockMovementPage";
 import ReportPage from "../pages/Reports/ReportPage";
 import InvoicePage from "../pages/Invoices/InvoicePage";
 
+import PlatformOnboardingPage from "../pages/Platform/PlatformOnboardingPage";
+import OwnerHomePage from "../pages/Owner/OwnerHomePage";
+
+import RegisterShopPage from "../pages/OwnerOnboarding/RegisterShopPage";
+import OwnerInvitationPage from "../pages/OwnerOnboarding/OwnerInvitationPage";
+import TeamInvitationPage from "../pages/TeamInvitation/TeamInvitationPage";
+
+import {
+  INVENTORY_ACCESS_ROLES,
+  INVENTORYFLOW_ROLES,
+} from "../utils/authUtil";
+
 function AppRoutes() {
   return (
     <Routes>
-      {/* Redirect the root URL through the protected dashboard flow. */}
+      {/* Public landing page */}
       <Route
         path="/"
-        element={
-          <Navigate
-            to="/dashboard"
-            replace
-          />
-        }
+        element={<LandingPage />}
       />
 
-      {/* Public login route. */}
+      {/* Public authentication pages */}
       <Route
         path="/login"
         element={<LoginPage />}
       />
 
-      {/* Public forgot-password route. */}
       <Route
         path="/forgot-password"
         element={<ForgotPasswordPage />}
       />
 
-      {/* Public reset-password route with email token. */}
       <Route
         path="/reset-password"
         element={<ResetPasswordPage />}
       />
 
-      {/* Protect every business route with authentication. */}
-      <Route element={<ProtectedRoute />}>
-        {/* Display protected pages inside the shared layout. */}
+      {/* Public OWNER onboarding pages */}
+      <Route
+        path="/register-shop"
+        element={<RegisterShopPage />}
+      />
+
+      <Route
+        path="/owner-invitation"
+        element={<OwnerInvitationPage />}
+      />
+
+      {/* Public ADMIN/STAFF invitation page */}
+      <Route
+        path="/team-invitation"
+        element={<TeamInvitationPage />}
+      />
+
+      {/* PLATFORM_ADMIN protected workspace */}
+      <Route
+        element={
+          <ProtectedRoute
+            allowedRoles={[
+              INVENTORYFLOW_ROLES.PLATFORM_ADMIN,
+            ]}
+          />
+        }
+      >
         <Route element={<MainLayout />}>
-          {/* Normal ADMIN and STAFF routes. */}
+          <Route
+            path="/platform/onboarding"
+            element={<PlatformOnboardingPage />}
+          />
+        </Route>
+      </Route>
+
+      {/* OWNER protected workspace */}
+      <Route
+        element={
+          <ProtectedRoute
+            allowedRoles={[
+              INVENTORYFLOW_ROLES.OWNER,
+            ]}
+          />
+        }
+      >
+        <Route element={<MainLayout />}>
+          <Route
+            path="/owner"
+            element={<OwnerHomePage />}
+          />
+        </Route>
+      </Route>
+
+      {/* ADMIN and STAFF inventory workspace */}
+      <Route
+        element={
+          <ProtectedRoute
+            allowedRoles={
+              INVENTORY_ACCESS_ROLES
+            }
+          />
+        }
+      >
+        <Route element={<MainLayout />}>
           <Route
             path="/dashboard"
             element={<DashboardPage />}
@@ -116,28 +171,19 @@ function AppRoutes() {
             element={<InvoicePage />}
           />
 
-          {/* Display access denied inside the application layout. */}
           <Route
             path="/access-denied"
             element={<AccessDeniedPage />}
           />
-
-          {/* Protect user registration with the ADMIN role. */}
-          <Route element={<AdminRoute />}>
-            <Route
-              path="/register"
-              element={<RegisterPage />}
-            />
-          </Route>
         </Route>
       </Route>
 
-      {/* Redirect unknown URLs through the dashboard authentication flow. */}
+      {/* Unknown routes */}
       <Route
         path="*"
         element={
           <Navigate
-            to="/dashboard"
+            to="/"
             replace
           />
         }

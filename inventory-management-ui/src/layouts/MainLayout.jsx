@@ -1,73 +1,115 @@
-import { useEffect, useState } from "react";
-import { Outlet, useLocation } from "react-router-dom";
+import {
+  useEffect,
+  useState,
+} from "react";
+
+import {
+  Outlet,
+  useLocation,
+} from "react-router-dom";
+
 import Header from "../components/common/Header";
 import Sidebar from "../components/common/Sidebar";
 import ScrollAssist from "../components/common/ScrollAssist";
 
+import "../styles/app-shell-profile.css";
+
 function MainLayout() {
-  const location = useLocation();
-  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const location =
+    useLocation();
 
-  const openMobileSidebar = () => {
-    setMobileSidebarOpen(true);
-  };
+  const [
+    mobileSidebarOpen,
+    setMobileSidebarOpen,
+  ] = useState(false);
 
-  const closeMobileSidebar = () => {
-    setMobileSidebarOpen(false);
-  };
+  const openMobileSidebar =
+    () => {
+      setMobileSidebarOpen(true);
+    };
+
+  const closeMobileSidebar =
+    () => {
+      setMobileSidebarOpen(false);
+    };
 
   useEffect(() => {
     closeMobileSidebar();
   }, [location.pathname]);
 
   useEffect(() => {
-    if (mobileSidebarOpen) {
-      document.body.classList.add("mobile-sidebar-open");
-    } else {
-      document.body.classList.remove("mobile-sidebar-open");
-    }
+    document.body.classList.toggle(
+      "mobile-sidebar-open",
+      mobileSidebarOpen
+    );
 
     return () => {
-      document.body.classList.remove("mobile-sidebar-open");
+      document.body.classList.remove(
+        "mobile-sidebar-open"
+      );
     };
   }, [mobileSidebarOpen]);
 
   useEffect(() => {
-    const handleEscapeKey = (event) => {
-      if (event.key === "Escape") {
-        closeMobileSidebar();
-      }
-    };
+    const handleEscapeKey =
+      (event) => {
+        if (
+          event.key === "Escape"
+        ) {
+          closeMobileSidebar();
+        }
+      };
 
-    window.addEventListener("keydown", handleEscapeKey);
+    window.addEventListener(
+      "keydown",
+      handleEscapeKey
+    );
 
     return () => {
-      window.removeEventListener("keydown", handleEscapeKey);
+      window.removeEventListener(
+        "keydown",
+        handleEscapeKey
+      );
     };
   }, []);
 
   return (
     <div className="app-layout">
-      <Sidebar isOpen={mobileSidebarOpen} onClose={closeMobileSidebar} />
+      <Sidebar
+        isOpen={
+          mobileSidebarOpen
+        }
+        onClose={
+          closeMobileSidebar
+        }
+      />
 
       {mobileSidebarOpen && (
         <button
           type="button"
           className="sidebar-backdrop"
-          aria-label="Close menu"
-          onClick={closeMobileSidebar}
-        ></button>
+          aria-label="Close navigation menu"
+          onClick={
+            closeMobileSidebar
+          }
+        />
       )}
 
       <div className="app-main">
-        <Header onMenuClick={openMobileSidebar} />
+        <Header
+          onMenuClick={
+            openMobileSidebar
+          }
+          isSidebarOpen={
+            mobileSidebarOpen
+          }
+        />
 
         <main className="app-content">
           <Outlet />
         </main>
       </div>
 
-      {/* Stage 1: Global scroll assist for all protected pages */}
       <ScrollAssist />
     </div>
   );

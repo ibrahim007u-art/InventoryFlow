@@ -1,74 +1,68 @@
-// React hooks for component state and page lifecycle.
 import { useEffect, useState } from "react";
 
-// React Router tools for navigation and authentication links.
-import { Link, useNavigate } from "react-router-dom";
+import {
+  Link,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
 
-// Existing InventoryFlow authentication API service.
 import authService from "../../services/authService";
 
-// Existing InventoryFlow token and user-storage utilities.
 import {
+  getRoleHomePath,
+  getSafePostLoginPath,
+  LOGIN_ALLOWED_ROLES,
+  normalizeRole,
   isAuthenticated,
   removeAuthData,
   saveAuthData,
   saveUser,
 } from "../../utils/authUtil";
 
-// Authentication-page styling.
 import "../../styles/auth.css";
 
-/*
- * This localStorage key stores only the remembered email.
- * The user's password is never saved.
- */
-const REMEMBERED_EMAIL_KEY = "inventoryflow_remembered_email";
-
-/*
- * Current InventoryFlow application roles.
- */
-const ALLOWED_LOGIN_ROLES = ["ADMIN", "STAFF"];
+const REMEMBERED_EMAIL_KEY =
+  "inventoryflow_remembered_email";
 
 function LoginPage() {
   const navigate = useNavigate();
+  const location = useLocation();
 
-  /*
-   * Load the previously remembered email when the page opens.
-   */
   const [email, setEmail] = useState(() => {
-    return localStorage.getItem(REMEMBERED_EMAIL_KEY) || "";
+    return (
+      localStorage.getItem(
+        REMEMBERED_EMAIL_KEY
+      ) || ""
+    );
   });
 
-  /*
-   * Password always starts empty for security.
-   */
-  const [password, setPassword] = useState("");
+  const [password, setPassword] =
+    useState("");
 
-  /*
-   * Automatically enable the checkbox when an email was remembered.
-   */
-  const [rememberEmail, setRememberEmail] = useState(() => {
-    return Boolean(localStorage.getItem(REMEMBERED_EMAIL_KEY));
+  const [
+    rememberEmail,
+    setRememberEmail,
+  ] = useState(() => {
+    return Boolean(
+      localStorage.getItem(
+        REMEMBERED_EMAIL_KEY
+      )
+    );
   });
 
-  /*
-   * Controls password visibility.
-   */
-  const [showPassword, setShowPassword] = useState(false);
+  const [
+    showPassword,
+    setShowPassword,
+  ] = useState(false);
 
-  /*
-   * Controls the login request loading state.
-   */
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] =
+    useState(false);
 
-  /*
-   * Controls the existing-session verification state.
-   */
-  const [checkingSession, setCheckingSession] = useState(true);
+  const [
+    checkingSession,
+    setCheckingSession,
+  ] = useState(true);
 
-  /*
-   * Separate validation and API error messages.
-   */
   const [errors, setErrors] = useState({
     email: "",
     password: "",
@@ -76,39 +70,25 @@ function LoginPage() {
   });
 
   /*
-   * Check whether a valid authenticated session already exists.
+   * Verify an existing local authentication session.
    *
-   * Flow:
-   * 1. Check whether a token exists.
-   * 2. Call GET /api/users/me.
-   * 3. Confirm that the role is ADMIN or STAFF.
-   * 4. Redirect valid users to /dashboard.
-   * 5. Remove invalid or expired authentication data.
+   * The backend remains the source of truth:
+   *
+   * GET /api/users/me
+   *
+   * Successful users are redirected according to role:
+   *
+   * PLATFORM_ADMIN → /platform/onboarding
+   * OWNER          → /owner
+   * ADMIN          → /dashboard
+   * STAFF          → /dashboard
    */
   useEffect(() => {
     let componentIsActive = true;
 
-    const verifyExistingSession = async () => {
-      if (!isAuthenticated()) {
-        if (componentIsActive) {
-          setCheckingSession(false);
-        }
-
-        return;
-      }
-
-      try {
-        const response = await authService.getCurrentUser();
-
-        const currentUser = response.data;
-
-        const normalizedRole = String(currentUser?.role ?? "")
-          .trim()
-          .toUpperCase();
-
-        if (!ALLOWED_LOGIN_ROLES.includes(normalizedRole)) {
-          removeAuthData();
-
+    const verifyExistingSession =
+      async () => {
+        if (!isAuthenticated()) {
           if (componentIsActive) {
             setCheckingSession(false);
           }
@@ -116,30 +96,56 @@ function LoginPage() {
           return;
         }
 
-        /*
-         * Refresh the locally stored user information.
-         */
-        saveUser({
-          ...currentUser,
-          role: normalizedRole,
-        });
+        try {
+          const response =
+            await authService
+              .getCurrentUser();
 
-        if (componentIsActive) {
-          navigate("/dashboard", {
-            replace: true,
+          const currentUser =
+            response.data;
+
+          const normalizedRole =
+            normalizeRole(
+              currentUser?.role
+            );
+
+          if (
+            !LOGIN_ALLOWED_ROLES.includes(
+              normalizedRole
+            )
+          ) {
+            removeAuthData();
+
+            if (componentIsActive) {
+              setCheckingSession(false);
+            }
+
+            return;
+          }
+
+          saveUser({
+            ...currentUser,
+            role: normalizedRole,
           });
-        }
-      } catch {
-        /*
-         * Remove expired, malformed or invalid authentication data.
-         */
-        removeAuthData();
 
-        if (componentIsActive) {
-          setCheckingSession(false);
+          if (componentIsActive) {
+            navigate(
+              getRoleHomePath(
+                normalizedRole
+              ),
+              {
+                replace: true,
+              }
+            );
+          }
+        } catch {
+          removeAuthData();
+
+          if (componentIsActive) {
+            setCheckingSession(false);
+          }
         }
-      }
-    };
+      };
 
     verifyExistingSession();
 
@@ -148,34 +154,45 @@ function LoginPage() {
     };
   }, [navigate]);
 
-  /*
-   * Validate email and password before calling the backend.
-   */
-  const validateForm = (normalizedEmail) => {
+  const validateForm = (
+    normalizedEmail
+  ) => {
     const validationErrors = {
       email: "",
       password: "",
       general: "",
     };
 
-    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const emailPattern =
+      /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
     if (normalizedEmail === "") {
-      validationErrors.email = "Email address is required.";
-    } else if (!emailPattern.test(normalizedEmail)) {
-      validationErrors.email = "Enter a valid email address.";
-    } else if (normalizedEmail.length > 150) {
+      validationErrors.email =
+        "Email address is required.";
+    } else if (
+      !emailPattern.test(
+        normalizedEmail
+      )
+    ) {
+      validationErrors.email =
+        "Enter a valid email address.";
+    } else if (
+      normalizedEmail.length > 150
+    ) {
       validationErrors.email =
         "Email address must not exceed 150 characters.";
     }
 
     /*
-     * Do not trim passwords.
+     * Passwords must not be trimmed.
      * Spaces may legally be part of a password.
      */
     if (password === "") {
-      validationErrors.password = "Password is required.";
-    } else if (password.length > 72) {
+      validationErrors.password =
+        "Password is required.";
+    } else if (
+      password.length > 72
+    ) {
       validationErrors.password =
         "Password must not exceed 72 characters.";
     }
@@ -188,51 +205,58 @@ function LoginPage() {
     );
   };
 
-  /*
-   * Update the email and clear old email/API errors.
-   */
-  const handleEmailChange = (event) => {
+  const handleEmailChange = (
+    event
+  ) => {
     setEmail(event.target.value);
 
-    setErrors((currentErrors) => ({
-      ...currentErrors,
-      email: "",
-      general: "",
-    }));
+    setErrors(
+      (currentErrors) => ({
+        ...currentErrors,
+        email: "",
+        general: "",
+      })
+    );
   };
 
-  /*
-   * Update the password and clear old password/API errors.
-   */
-  const handlePasswordChange = (event) => {
-    setPassword(event.target.value);
+  const handlePasswordChange = (
+    event
+  ) => {
+    setPassword(
+      event.target.value
+    );
 
-    setErrors((currentErrors) => ({
-      ...currentErrors,
-      password: "",
-      general: "",
-    }));
+    setErrors(
+      (currentErrors) => ({
+        ...currentErrors,
+        password: "",
+        general: "",
+      })
+    );
   };
 
-  /*
-   * Submit the login form.
-   */
-  const handleSubmit = async (event) => {
+  const handleSubmit = async (
+    event
+  ) => {
     event.preventDefault();
 
-    /*
-     * Prevent duplicate requests.
-     */
-    if (loading || checkingSession) {
+    if (
+      loading ||
+      checkingSession
+    ) {
       return;
     }
 
-    /*
-     * Normalize the email before validation and submission.
-     */
-    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedEmail =
+      email
+        .trim()
+        .toLowerCase();
 
-    if (!validateForm(normalizedEmail)) {
+    if (
+      !validateForm(
+        normalizedEmail
+      )
+    ) {
       return;
     }
 
@@ -245,107 +269,151 @@ function LoginPage() {
         general: "",
       });
 
-      /*
-       * Calls:
-       * POST /api/auth/login
-       */
-      const response = await authService.login({
-        email: normalizedEmail,
-        password,
-      });
+      const response =
+        await authService.login({
+          email: normalizedEmail,
+          password,
+        });
 
-      const authData = response.data;
+      const authData =
+        response.data;
 
-      /*
-       * Confirm that the backend returned a JWT.
-       */
-      if (!authData?.token) {
-        setErrors((currentErrors) => ({
-          ...currentErrors,
-          general:
-            "Login succeeded, but an authentication token was not received.",
-        }));
+      if (
+        !authData?.accessToken
+      ) {
+        setErrors(
+          (currentErrors) => ({
+            ...currentErrors,
+            general:
+              "Login succeeded, but an authentication token was not received.",
+          })
+        );
 
         return;
       }
 
-      const normalizedRole = String(authData.role ?? "")
-        .trim()
-        .toUpperCase();
+      const normalizedRole =
+        normalizeRole(
+          authData.role
+        );
 
-      /*
-       * Only ADMIN and STAFF can currently access InventoryFlow.
-       */
-      if (!ALLOWED_LOGIN_ROLES.includes(normalizedRole)) {
+      if (
+        !LOGIN_ALLOWED_ROLES.includes(
+          normalizedRole
+        )
+      ) {
         removeAuthData();
 
-        setErrors((currentErrors) => ({
-          ...currentErrors,
-          general:
-            "Your account does not have permission to access InventoryFlow.",
-        }));
+        setErrors(
+          (currentErrors) => ({
+            ...currentErrors,
+            general:
+              "Your account role is not supported by InventoryFlow.",
+          })
+        );
 
         return;
       }
 
-      /*
-       * Remember only the email when the checkbox is enabled.
-       */
       if (rememberEmail) {
         localStorage.setItem(
           REMEMBERED_EMAIL_KEY,
           normalizedEmail
         );
       } else {
-        localStorage.removeItem(REMEMBERED_EMAIL_KEY);
+        localStorage.removeItem(
+          REMEMBERED_EMAIL_KEY
+        );
+      }
+
+      const authSaved =
+        saveAuthData({
+          ...authData,
+          email:
+            authData.email ||
+            normalizedEmail,
+          role:
+            normalizedRole,
+        });
+
+      if (!authSaved) {
+        removeAuthData();
+
+        setErrors(
+          (currentErrors) => ({
+            ...currentErrors,
+            general:
+              "Authentication information could not be stored.",
+          })
+        );
+
+        return;
       }
 
       /*
-       * Save:
-       * - JWT
-       * - Token type
-       * - Current user
-       *
-       * Uses your existing authentication utility.
+       * Return the user to the originally requested page only
+       * when that path belongs to the authenticated role.
+       * Otherwise, use the role's normal home page.
        */
-      saveAuthData({
-        ...authData,
-        email: normalizedEmail,
-        role: normalizedRole,
-      });
+      const requestedPath =
+        location.state?.from;
 
-      /*
-       * Redirect successful ADMIN and STAFF users.
-       */
-      navigate("/dashboard", {
-        replace: true,
-      });
+      navigate(
+        getSafePostLoginPath(
+          normalizedRole,
+          requestedPath
+        ),
+        {
+          replace: true,
+        }
+      );
     } catch (error) {
-      const status = error.response?.status;
+      const status =
+        error.response?.status;
 
       let errorMessage =
-        error.response?.data?.message ||
+        error.response?.data
+          ?.message ||
         "Unable to sign in. Please try again.";
 
       if (status === 400) {
         errorMessage =
-          error.response?.data?.message ||
+          error.response?.data
+            ?.message ||
           "Check the entered email and password.";
-      } else if (status === 401) {
+      } else if (
+        status === 401
+      ) {
         errorMessage =
-          "Invalid email or password. Please check your credentials.";
-      } else if (status === 403) {
+          "Invalid email or password, or this account is not currently available.";
+      } else if (
+        status === 403
+      ) {
         errorMessage =
-          "Your account does not have permission to access InventoryFlow.";
-      } else if (!error.response) {
+          error.response?.data
+            ?.message ||
+          "Your account is not currently allowed to sign in.";
+      } else if (
+        status === 409
+      ) {
+        errorMessage =
+          error.response?.data
+            ?.message ||
+          "Your account or Shop is not ready for access.";
+      } else if (
+        !error.response
+      ) {
         errorMessage =
           "Unable to connect to the server. Confirm that the backend is running.";
       }
 
-      setErrors((currentErrors) => ({
-        ...currentErrors,
-        general: errorMessage,
-      }));
+      setErrors(
+        (currentErrors) => ({
+          ...currentErrors,
+          general:
+            errorMessage,
+        })
+      );
     } finally {
       setLoading(false);
     }
@@ -353,7 +421,6 @@ function LoginPage() {
 
   return (
     <div className="inventory-auth-page">
-      {/* Decorative background shapes */}
       <div
         className="inventory-auth-decoration inventory-auth-decoration-one"
         aria-hidden="true"
@@ -365,10 +432,8 @@ function LoginPage() {
       ></div>
 
       <main className="inventory-auth-shell">
-        {/* Desktop branding and product-information panel */}
         <section className="inventory-auth-brand-panel d-none d-lg-flex">
           <div className="inventory-auth-brand-content">
-            {/* InventoryFlow logo */}
             <div className="inventory-auth-logo-box">
               <i className="bi bi-box-seam-fill"></i>
             </div>
@@ -377,14 +442,17 @@ function LoginPage() {
               SMB Inventory Management
             </p>
 
-            <h1>Run your inventory with confidence.</h1>
+            <h1>
+              Run your inventory with confidence.
+            </h1>
 
             <p className="inventory-auth-brand-description">
-              Manage products, inventory, suppliers, sales and invoices
-              from one secure business workspace.
+              Manage products, inventory,
+              suppliers, sales and invoices
+              from one secure business
+              workspace.
             </p>
 
-            {/* Main application features */}
             <div className="inventory-auth-feature-list">
               <div className="inventory-auth-feature">
                 <span className="inventory-auth-feature-icon">
@@ -392,10 +460,14 @@ function LoginPage() {
                 </span>
 
                 <div>
-                  <strong>Inventory Control</strong>
+                  <strong>
+                    Inventory Control
+                  </strong>
 
                   <small>
-                    Track available, low-stock and out-of-stock products.
+                    Track available,
+                    low-stock and
+                    out-of-stock products.
                   </small>
                 </div>
               </div>
@@ -406,10 +478,14 @@ function LoginPage() {
                 </span>
 
                 <div>
-                  <strong>Sales and Billing</strong>
+                  <strong>
+                    Sales and Billing
+                  </strong>
 
                   <small>
-                    Process sales and maintain organized invoice records.
+                    Process sales and
+                    maintain organized
+                    invoice records.
                   </small>
                 </div>
               </div>
@@ -420,10 +496,14 @@ function LoginPage() {
                 </span>
 
                 <div>
-                  <strong>Secure Role Access</strong>
+                  <strong>
+                    Secure Role Access
+                  </strong>
 
                   <small>
-                    Protected business access for ADMIN and STAFF users.
+                    Protected access for
+                    platform administrators,
+                    owners, admins and staff.
                   </small>
                 </div>
               </div>
@@ -433,42 +513,47 @@ function LoginPage() {
               <i className="bi bi-check-circle-fill"></i>
 
               <span>
-                Secure inventory operations for small and medium
+                Secure inventory operations
+                for small and medium
                 businesses
               </span>
             </div>
           </div>
         </section>
 
-        {/* Login form section */}
         <section className="inventory-auth-form-panel">
-          {/* Branding shown on tablet and mobile */}
           <div className="inventory-auth-mobile-brand d-flex d-lg-none">
             <span className="inventory-auth-mobile-icon">
               <i className="bi bi-box-seam-fill"></i>
             </span>
 
             <div>
-              <strong>InventoryFlow</strong>
-              <small>SMB Inventory Management</small>
+              <strong>
+                InventoryFlow
+              </strong>
+
+              <small>
+                SMB Inventory Management
+              </small>
             </div>
           </div>
 
           <div className="inventory-auth-form-content">
-            {/* Login heading */}
             <div className="inventory-auth-form-heading">
               <p className="inventory-auth-eyebrow text-primary">
                 Welcome back
               </p>
 
-              <h2>Sign in to InventoryFlow</h2>
+              <h2>
+                Sign in to InventoryFlow
+              </h2>
 
               <p>
-                Sign in to manage inventory, stock and sales.
+                Access your secure
+                InventoryFlow workspace.
               </p>
             </div>
 
-            {/* Existing JWT verification message */}
             {checkingSession && (
               <div
                 className="inventory-auth-session-check"
@@ -480,11 +565,13 @@ function LoginPage() {
                   aria-hidden="true"
                 ></span>
 
-                <span>Checking your existing session...</span>
+                <span>
+                  Checking your existing
+                  session...
+                </span>
               </div>
             )}
 
-            {/* Backend or login error */}
             {errors.general && (
               <div
                 className="alert alert-danger inventory-auth-alert"
@@ -493,12 +580,16 @@ function LoginPage() {
               >
                 <i className="bi bi-exclamation-circle-fill"></i>
 
-                <span>{errors.general}</span>
+                <span>
+                  {errors.general}
+                </span>
               </div>
             )}
 
-            <form onSubmit={handleSubmit} noValidate>
-              {/* Email field */}
+            <form
+              onSubmit={handleSubmit}
+              noValidate
+            >
               <div className="mb-3">
                 <label
                   htmlFor="loginEmail"
@@ -516,17 +607,28 @@ function LoginPage() {
                     id="loginEmail"
                     type="email"
                     className={`form-control ${
-                      errors.email ? "is-invalid" : ""
+                      errors.email
+                        ? "is-invalid"
+                        : ""
                     }`}
                     placeholder="Enter your registered email"
                     value={email}
-                    onChange={handleEmailChange}
-                    disabled={loading || checkingSession}
+                    onChange={
+                      handleEmailChange
+                    }
+                    disabled={
+                      loading ||
+                      checkingSession
+                    }
                     autoComplete="username"
                     inputMode="email"
                     maxLength={150}
                     autoFocus
-                    aria-invalid={Boolean(errors.email)}
+                    aria-invalid={
+                      Boolean(
+                        errors.email
+                      )
+                    }
                     aria-describedby={
                       errors.email
                         ? "loginEmailError"
@@ -545,7 +647,6 @@ function LoginPage() {
                 )}
               </div>
 
-              {/* Password field */}
               <div className="mb-3">
                 <div className="inventory-auth-password-heading">
                   <label
@@ -555,10 +656,6 @@ function LoginPage() {
                     Password
                   </label>
 
-                  {/*
-                   * The forgot-password page will be implemented in
-                   * the next authentication stage.
-                   */}
                   <Link
                     to="/forgot-password"
                     className="inventory-auth-forgot-link"
@@ -574,17 +671,32 @@ function LoginPage() {
 
                   <input
                     id="loginPassword"
-                    type={showPassword ? "text" : "password"}
+                    type={
+                      showPassword
+                        ? "text"
+                        : "password"
+                    }
                     className={`form-control ${
-                      errors.password ? "is-invalid" : ""
+                      errors.password
+                        ? "is-invalid"
+                        : ""
                     }`}
                     placeholder="Enter your password"
                     value={password}
-                    onChange={handlePasswordChange}
-                    disabled={loading || checkingSession}
+                    onChange={
+                      handlePasswordChange
+                    }
+                    disabled={
+                      loading ||
+                      checkingSession
+                    }
                     autoComplete="current-password"
                     maxLength={72}
-                    aria-invalid={Boolean(errors.password)}
+                    aria-invalid={
+                      Boolean(
+                        errors.password
+                      )
+                    }
                     aria-describedby={
                       errors.password
                         ? "loginPasswordError"
@@ -592,20 +704,27 @@ function LoginPage() {
                     }
                   />
 
-                  {/* Show or hide password */}
                   <button
                     type="button"
                     className="btn inventory-password-toggle"
                     onClick={() => {
-                      setShowPassword((currentValue) => !currentValue);
+                      setShowPassword(
+                        (currentValue) =>
+                          !currentValue
+                      );
                     }}
-                    disabled={loading || checkingSession}
+                    disabled={
+                      loading ||
+                      checkingSession
+                    }
                     aria-label={
                       showPassword
                         ? "Hide password"
                         : "Show password"
                     }
-                    aria-pressed={showPassword}
+                    aria-pressed={
+                      showPassword
+                    }
                     title={
                       showPassword
                         ? "Hide password"
@@ -632,17 +751,26 @@ function LoginPage() {
                 )}
               </div>
 
-              {/* Remember email option */}
               <div className="form-check inventory-auth-remember-row">
                 <input
                   id="rememberEmail"
                   type="checkbox"
                   className="form-check-input"
-                  checked={rememberEmail}
-                  onChange={(event) => {
-                    setRememberEmail(event.target.checked);
+                  checked={
+                    rememberEmail
+                  }
+                  onChange={(
+                    event
+                  ) => {
+                    setRememberEmail(
+                      event.target
+                        .checked
+                    );
                   }}
-                  disabled={loading || checkingSession}
+                  disabled={
+                    loading ||
+                    checkingSession
+                  }
                 />
 
                 <label
@@ -653,11 +781,13 @@ function LoginPage() {
                 </label>
               </div>
 
-              {/* Login button */}
               <button
                 type="submit"
                 className="btn btn-primary inventory-auth-submit-button"
-                disabled={loading || checkingSession}
+                disabled={
+                  loading ||
+                  checkingSession
+                }
               >
                 {loading ? (
                   <>
@@ -666,70 +796,87 @@ function LoginPage() {
                       aria-hidden="true"
                     ></span>
 
-                    <span>Signing in...</span>
+                    <span>
+                      Signing in...
+                    </span>
                   </>
                 ) : (
                   <>
                     <i className="bi bi-box-arrow-in-right"></i>
 
-                    <span>Sign In</span>
+                    <span>
+                      Sign In
+                    </span>
                   </>
                 )}
               </button>
             </form>
 
-            {/* No public user-registration link */}
-            {/* Authentication support information */}
-<div className="inventory-auth-support-box">
-  <div className="inventory-auth-support-item">
-    <span className="inventory-auth-support-icon">
-      <i className="bi bi-key-fill"></i>
-    </span>
+            <div className="inventory-auth-support-box">
+              <div className="inventory-auth-support-item">
+                <span className="inventory-auth-support-icon">
+                  <i className="bi bi-key-fill"></i>
+                </span>
 
-    <div>
-      <strong>Forgot your password?</strong>
+                <div>
+                  <strong>
+                    Forgot your password?
+                  </strong>
 
-      <p>
-        Request a secure password-reset link using your registered email.
-      </p>
+                  <p>
+                    Request a secure
+                    password-reset link
+                    using your registered
+                    email.
+                  </p>
 
-      <Link
-        to="/forgot-password"
-        className="inventory-auth-support-link"
-      >
-        Reset account password
-        <i className="bi bi-arrow-right"></i>
-      </Link>
-    </div>
-  </div>
+                  <Link
+                    to="/forgot-password"
+                    className="inventory-auth-support-link"
+                  >
+                    Reset account password
 
-  <div className="inventory-auth-support-divider"></div>
+                    <i className="bi bi-arrow-right"></i>
+                  </Link>
+                </div>
+              </div>
 
-  <div className="inventory-auth-support-item">
-    <span className="inventory-auth-support-icon">
-      <i className="bi bi-person-plus-fill"></i>
-    </span>
+              <div className="inventory-auth-support-divider"></div>
 
-    <div>
-      <strong>Need an InventoryFlow account?</strong>
+              <div className="inventory-auth-support-item">
+                <span className="inventory-auth-support-icon">
+                  <i className="bi bi-shop"></i>
+                </span>
 
-      <p>
-        User accounts are created securely by an InventoryFlow ADMIN.
-      </p>
+                <div>
+                  <strong>
+                    Register your business
+                  </strong>
 
-      <span className="inventory-auth-support-note">
-        Contact your administrator for access.
-      </span>
-    </div>
-  </div>
-</div>
+                  <p>
+                    Shop owners can request
+                    a secure InventoryFlow
+                    workspace.
+                  </p>
 
-            {/* Security information */}
+                 <Link
+                    to="/register-shop"
+                    className="inventory-auth-support-link"
+                    >
+                    Register your Shop
+
+                     <i className="bi bi-arrow-right"></i>
+                     </Link>
+                </div>
+              </div>
+            </div>
+
             <p className="inventory-auth-security-note">
               <i className="bi bi-shield-lock-fill"></i>
 
               <span>
-                Your password is securely transmitted and is never
+                Your password is securely
+                transmitted and is never
                 stored in this browser.
               </span>
             </p>

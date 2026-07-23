@@ -1,11 +1,14 @@
-// Import NavLink for active sidebar highlighting.
-import { NavLink } from "react-router-dom";
+import {
+  NavLink,
+} from "react-router-dom";
 
-// Import the ADMIN role helper.
-import { isAdmin } from "../../utils/authUtil";
+import {
+  hasAllowedInventoryRole,
+  isOwner,
+  isPlatformAdmin,
+} from "../../utils/authUtil";
 
-// Define the normal InventoryFlow navigation items.
-const MAIN_MENU_ITEMS = [
+const INVENTORY_MENU_ITEMS = [
   {
     path: "/dashboard",
     label: "Dashboard",
@@ -57,24 +60,43 @@ function Sidebar({
   isOpen = false,
   onClose = () => {},
 }) {
-  // Check whether the current user has the ADMIN role.
-  const adminUser = isAdmin();
+  const ownerUser =
+    isOwner();
 
-  // Create the active or normal sidebar-link class.
-  const getLinkClass = ({ isActive }) =>
-    `sidebar-link ${isActive ? "active" : ""}`;
+  const platformAdminUser =
+    isPlatformAdmin();
+
+  const inventoryUser =
+    hasAllowedInventoryRole();
+
+  const getLinkClass = ({
+    isActive,
+  }) => {
+    return `sidebar-link ${
+      isActive ? "active" : ""
+    }`;
+  };
 
   return (
     <aside
+      id="inventoryflow-sidebar"
       className={`app-sidebar ${
-        isOpen ? "app-sidebar-open" : ""
+        isOpen
+          ? "app-sidebar-open"
+          : ""
       }`}
+      aria-label="InventoryFlow navigation"
     >
-      {/* Display InventoryFlow branding and the mobile close button. */}
       <div className="sidebar-brand-row">
         <div className="sidebar-brand">
-          <i className="bi bi-box-seam-fill me-2"></i>
-          InventoryFlow
+          <i
+            className="bi bi-box-seam-fill me-2"
+            aria-hidden="true"
+          />
+
+          <span>
+            InventoryFlow
+          </span>
         </div>
 
         <button
@@ -83,47 +105,95 @@ function Sidebar({
           onClick={onClose}
           aria-label="Close navigation menu"
         >
-          <i className="bi bi-x-lg"></i>
+          <i
+            className="bi bi-x-lg"
+            aria-hidden="true"
+          />
         </button>
       </div>
 
-      {/* Display normal InventoryFlow navigation links. */}
       <nav className="sidebar-nav">
-        {MAIN_MENU_ITEMS.map((item) => (
-          <NavLink
-            key={item.path}
-            to={item.path}
-            className={getLinkClass}
-            onClick={onClose}
-          >
-            <i
-              className={`bi ${item.icon} me-2`}
-            ></i>
-
-            <span>{item.label}</span>
-          </NavLink>
-        ))}
-
-        {/* Display the user-management section only for ADMIN users. */}
-        {adminUser && (
+        {platformAdminUser && (
           <>
             <div className="sidebar-section-label">
-              User Management
+              Platform Management
             </div>
 
             <NavLink
-              to="/register"
+              to="/platform/onboarding"
               className={getLinkClass}
               onClick={onClose}
             >
-              <i className="bi bi-person-plus-fill me-2"></i>
+              <i
+                className="bi bi-buildings-fill me-2"
+                aria-hidden="true"
+              />
 
-              <span>Register User</span>
+              <span>
+                Owner Onboarding
+              </span>
 
               <span className="sidebar-admin-badge">
-                ADMIN
+                PLATFORM
               </span>
             </NavLink>
+          </>
+        )}
+
+        {ownerUser && (
+          <>
+            <div className="sidebar-section-label">
+              Shop Management
+            </div>
+
+            <NavLink
+              to="/owner"
+              className={getLinkClass}
+              onClick={onClose}
+            >
+              <i
+                className="bi bi-shop-window me-2"
+                aria-hidden="true"
+              />
+
+              <span>
+                Owner Workspace
+              </span>
+
+              <span className="sidebar-admin-badge">
+                OWNER
+              </span>
+            </NavLink>
+          </>
+        )}
+
+        {inventoryUser && (
+          <>
+            <div className="sidebar-section-label">
+              Inventory Operations
+            </div>
+
+            {INVENTORY_MENU_ITEMS.map(
+              (item) => (
+                <NavLink
+                  key={item.path}
+                  to={item.path}
+                  className={
+                    getLinkClass
+                  }
+                  onClick={onClose}
+                >
+                  <i
+                    className={`bi ${item.icon} me-2`}
+                    aria-hidden="true"
+                  />
+
+                  <span>
+                    {item.label}
+                  </span>
+                </NavLink>
+              )
+            )}
           </>
         )}
       </nav>
